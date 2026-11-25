@@ -33,7 +33,7 @@ public sealed class TrayContents : MonoBehaviour
     public int Count(OrderItem type)
     {
         int count = 0;
-        foreach (var item in items) if (item && item.itemType == type) count++;
+        foreach (var item in items) if (item && item.itemType == type && item.CanPlaceOnTray) count++;
         return count;
     }
 

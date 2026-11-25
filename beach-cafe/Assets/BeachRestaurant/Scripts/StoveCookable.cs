@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class StoveCookable : MonoBehaviour
+public class StoveCookable : MonoBehaviour, IPreparationProgress
 {
     [Min(0f)] public float readyStart = 0.8f;
     [Min(0f)] public float readyEnd = 1.2f;
@@ -12,6 +12,12 @@ public class StoveCookable : MonoBehaviour
     public bool IsCooking => stoves.Count > 0;
     public bool IsReady => cookProgress >= readyStart && cookProgress <= readyEnd;
     public bool IsOvercooked => cookProgress > readyEnd;
+    public float Progress => cookProgress;
+    public float ReadyStart => readyStart;
+    public bool IsPreparing => IsCooking;
+    public string ActivityLabel => "COOKING";
+    public string ReadyLabel => "READY";
+    public string OverdoneLabel => "BURNT";
 
     public event Action<float> ProgressChanged;
     public event Action Ready;

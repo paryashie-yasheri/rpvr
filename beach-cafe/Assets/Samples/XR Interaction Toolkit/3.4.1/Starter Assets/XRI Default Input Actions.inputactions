@@ -1455,6 +1455,116 @@
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
+                    {
+                        "name": "IJKL",
+                        "id": "21f4c204-6a8b-4d72-a609-1fc7ab56d7e1",
+                        "path": "2DVector",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": true,
+                        "isPartOfComposite": false
+                    },
+                    {
+                        "name": "up",
+                        "id": "dbbb13b1-9e0e-4c63-a498-f904f9c7a0b1",
+                        "path": "<Keyboard>/i",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "down",
+                        "id": "8544e3db-f45d-4cd2-a2df-644ab0672bcb",
+                        "path": "<Keyboard>/k",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "left",
+                        "id": "9767433e-3de6-47a3-a8d2-b8dc71cf7af7",
+                        "path": "<Keyboard>/j",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "right",
+                        "id": "a0dfb105-ff27-45f8-a65b-11e9f46f60cc",
+                        "path": "<Keyboard>/l",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "Arrows",
+                        "id": "de0dcba9-aacc-48c6-b174-278e7a70868c",
+                        "path": "2DVector",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": true,
+                        "isPartOfComposite": false
+                    },
+                    {
+                        "name": "up",
+                        "id": "12be8f57-6b48-49b2-9c2c-c8c8def876d2",
+                        "path": "<Keyboard>/upArrow",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "down",
+                        "id": "e161f741-84bf-4ac0-83fa-7252e1a18fbf",
+                        "path": "<Keyboard>/downArrow",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "left",
+                        "id": "b6fa2b22-27b4-45a6-bbf2-78db0d4fdddc",
+                        "path": "<Keyboard>/leftArrow",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
+                    {
+                        "name": "right",
+                        "id": "7955a345-0c1e-4707-9135-e067654cc472",
+                        "path": "<Keyboard>/rightArrow",
+                        "interactions": "",
+                        "processors": "",
+                        "groups": "Keyboard&Mouse",
+                        "action": "Move",
+                        "isComposite": false,
+                        "isPartOfComposite": true
+                    },
                 {
                     "name": "",
                     "id": "9e2fa814-8cbd-4c65-a60d-a1503f30ffd8",

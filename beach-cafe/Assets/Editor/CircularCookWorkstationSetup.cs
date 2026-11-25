@@ -58,6 +58,7 @@ public static class CircularCookWorkstationSetup
         RemoveBlockoutHandoff(tray);
         RemoveOldCounters();
         if (!existingRingSegment) CreateRingGeometry(workstations, counterMaterial);
+        CookCounterSurfaceRepair.Rebuild(false);
 
         MoveStation(workstations, "Grill Station", new[] { "Grill Base", "Grill Cooking Surface", "Grill Back Lip" },
             new Vector3(-RingRadius, 1.15f, CenterZ), -90f, new Vector3(-1.90f, 1.15f, -0.85f));
@@ -69,6 +70,7 @@ public static class CircularCookWorkstationSetup
         var nozzle = GameObject.Find("Drink Nozzle").transform;
         Undo.RecordObject(nozzle, "Aim drink nozzle into the workstation");
         nozzle.localPosition = new Vector3(nozzle.localPosition.x, nozzle.localPosition.y, -0.32f);
+        SodaFillingSceneSetup.ConfigureDispenser();
 
         // Use absolute authored scales so repeating setup never shrinks items again.
         bottomBun.transform.localScale = new Vector3(0.28f, 0.06f, 0.28f) * ItemScale;

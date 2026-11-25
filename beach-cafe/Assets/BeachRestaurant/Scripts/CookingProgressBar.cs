@@ -7,12 +7,11 @@ public sealed class CookingProgressBar : MonoBehaviour
     public Vector2 size = new Vector2(0.25f, 0.055f);
     public Camera viewingCamera;
 
-    private FryerCookable fryer;
-    private StoveCookable stove;
-    private float Progress => fryer ? fryer.fryProgress : stove.cookProgress;
-    private float ReadyStart => fryer ? fryer.readyStart : stove.readyStart;
-    private bool IsCooking => fryer ? fryer.IsFrying : stove.IsCooking;
-    private bool IsOvercooked => fryer ? fryer.IsOvercooked : stove.IsOvercooked;
+    private IPreparationProgress preparation;
+    private float Progress => preparation.Progress;
+    private float ReadyStart => preparation.ReadyStart;
+    private bool IsCooking => preparation.IsPreparing;
+    private bool IsOvercooked => preparation.IsOvercooked;
     private RectTransform panel;
     private RectTransform fill;
     private Image fillImage;
@@ -23,9 +22,8 @@ public sealed class CookingProgressBar : MonoBehaviour
 
     private void Awake()
     {
-        fryer = GetComponent<FryerCookable>();
-        stove = GetComponent<StoveCookable>();
-        if (!fryer && !stove) { enabled = false; return; }
+        preparation = GetComponent<IPreparationProgress>();
+        if (preparation == null) { enabled = false; return; }
         var root = new GameObject("Cooking Progress", typeof(RectTransform), typeof(Canvas));
         root.transform.SetParent(transform, false);
         panel = root.GetComponent<RectTransform>();
@@ -81,7 +79,7 @@ public sealed class CookingProgressBar : MonoBehaviour
         bool reachedReady = Progress >= ReadyStart;
         float normalized = reachedReady ? 1f : Mathf.Clamp01(Progress / Mathf.Max(0.0001f, ReadyStart));
         fill.anchorMax = new Vector2(normalized, 1f);
-        string state = IsOvercooked ? "BURNT" : reachedReady ? "READY" : IsCooking ? (fryer ? "FRYING" : "COOKING") : "PAUSED";
+        string state = IsOvercooked ? preparation.OverdoneLabel : reachedReady ? preparation.ReadyLabel : IsCooking ? preparation.ActivityLabel : "PAUSED";
         int percent = IsOvercooked ? -1 : reachedReady ? 100 : Mathf.Min(99, Mathf.FloorToInt(normalized * 100f));
         if (state == lastState && percent == lastPercent) return;
         lastState = state;

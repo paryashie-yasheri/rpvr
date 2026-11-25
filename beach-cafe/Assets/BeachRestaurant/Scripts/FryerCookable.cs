@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class FryerCookable : MonoBehaviour
+public class FryerCookable : MonoBehaviour, IPreparationProgress
 {
     [Min(0.01f)] public float secondsToFry = 30f;
     [Min(0f)] public float readyStart = 0.8f;
@@ -12,6 +12,12 @@ public class FryerCookable : MonoBehaviour
     public bool IsFrying => fryers.Count > 0;
     public bool IsReady => fryProgress >= readyStart && fryProgress <= readyEnd;
     public bool IsOvercooked => fryProgress > readyEnd;
+    public float Progress => fryProgress;
+    public float ReadyStart => readyStart;
+    public bool IsPreparing => IsFrying;
+    public string ActivityLabel => "FRYING";
+    public string ReadyLabel => "READY";
+    public string OverdoneLabel => "BURNT";
 
     public event Action<float> ProgressChanged;
     public event Action Ready;
