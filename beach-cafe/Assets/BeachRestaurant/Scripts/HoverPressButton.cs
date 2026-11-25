@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -19,6 +20,7 @@ public sealed class HoverPressButton : MonoBehaviour, IXRSelectFilter
     public XRSimpleInteractable Interaction { get; private set; }
     public bool IsHighlighted => outline && outline.IsHighlighted;
     public bool canProcess => isActiveAndEnabled;
+    public event Action Pressed;
 
     private InteractableOutline outline;
     private Vector3 visualRestPosition;
@@ -55,6 +57,7 @@ public sealed class HoverPressButton : MonoBehaviour, IXRSelectFilter
         if (!isActiveAndEnabled) return;
         pressedAt = Time.time;
         animating = true;
+        Pressed?.Invoke();
         foreach (var action in onPressed) action?.Invoke();
     }
 

@@ -1,0 +1,111 @@
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+
+/// <summary>Scores a complete tray, carries it away, and places a clean tray for the next order.</summary>
+public sealed class OrderHandoffController : MonoBehaviour
+{
+    public GameManager manager;
+    public HoverPressButton bell;
+    public TrayContents activeTray;
+    public GameObject trayPrefab;
+    public Transform trayParent;
+    public Vector3 handoffOffset = new Vector3(0f, .32f, .48f);
+    [Min(.1f)] public float handoffDuration = 1.1f;
+
+    private Vector3 spawnLocalPosition;
+    private Quaternion spawnLocalRotation;
+    private Vector3 spawnLocalScale;
+    private bool delivering;
+
+    private void Start()
+    {
+        if (!manager) manager = GameManager.Instance;
+        if (!bell) bell = GetComponent<HoverPressButton>();
+        if (!activeTray) activeTray = FindAnyObjectByType<TrayContents>();
+        if (!manager || !bell || !activeTray || !trayPrefab)
+        {
+            Debug.LogError("OrderHandoffController requires a manager, bell, active tray, and tray prefab.", this);
+            enabled = false;
+            return;
+        }
+
+        if (!trayParent) trayParent = activeTray.transform.parent;
+        spawnLocalPosition = activeTray.transform.localPosition;
+        spawnLocalRotation = activeTray.transform.localRotation;
+        spawnLocalScale = activeTray.transform.localScale;
+        manager.SetActiveTray(activeTray);
+        WatchTray(activeTray);
+        bell.Pressed += OnBellPressed;
+    }
+
+    private void OnDestroy()
+    {
+        if (bell) bell.Pressed -= OnBellPressed;
+        WatchTray(null);
+    }
+
+    private void WatchTray(TrayContents tray)
+    {
+        if (activeTray) activeTray.ContentsChanged -= OnTrayContentsChanged;
+        activeTray = tray;
+        if (activeTray) activeTray.ContentsChanged += OnTrayContentsChanged;
+    }
+
+    private void OnTrayContentsChanged() => manager.ClearDeliveryMessage();
+
+    private void OnBellPressed()
+    {
+        if (delivering || !activeTray) return;
+        if (!manager.EvaluateDelivery(activeTray.Items, out var receipt)) return;
+        StartCoroutine(Handoff(receipt));
+    }
+
+    private IEnumerator Handoff(OrderDeliveryReceipt receipt)
+    {
+        delivering = true;
+        var oldTray = activeTray;
+        var servedItems = oldTray.Items.Where(item => item).ToArray();
+
+        foreach (var slot in oldTray.slots)
+            if (slot) slot.enabled = false;
+        foreach (var item in servedItems)
+        {
+            item.transform.SetParent(oldTray.transform, true);
+            foreach (var interactable in item.GetComponentsInChildren<XRGrabInteractable>()) interactable.enabled = false;
+            foreach (var body in item.GetComponentsInChildren<Rigidbody>()) body.isKinematic = true;
+        }
+
+        Vector3 startPosition = oldTray.transform.position;
+        Quaternion startRotation = oldTray.transform.rotation;
+        Vector3 startScale = oldTray.transform.localScale;
+        Quaternion endRotation = startRotation * Quaternion.Euler(-18f, 12f, 8f);
+        float elapsed = 0f;
+        while (elapsed < handoffDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / handoffDuration));
+            oldTray.transform.SetPositionAndRotation(
+                Vector3.Lerp(startPosition, startPosition + handoffOffset, t),
+                Quaternion.Slerp(startRotation, endRotation, t));
+            oldTray.transform.localScale = Vector3.Lerp(startScale, startScale * .82f, t);
+            yield return null;
+        }
+
+        WatchTray(null);
+        manager.SetActiveTray(null);
+        Destroy(oldTray.gameObject);
+        manager.CompleteDelivery(receipt);
+        yield return new WaitForSeconds(.12f);
+
+        var nextTray = Instantiate(trayPrefab, trayParent, false);
+        nextTray.name = "Serving Tray";
+        nextTray.transform.localPosition = spawnLocalPosition;
+        nextTray.transform.localRotation = spawnLocalRotation;
+        nextTray.transform.localScale = spawnLocalScale;
+        WatchTray(nextTray.GetComponent<TrayContents>());
+        manager.SetActiveTray(activeTray);
+        delivering = false;
+    }
+}

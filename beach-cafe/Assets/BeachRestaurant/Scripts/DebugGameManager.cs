@@ -2,9 +2,7 @@ using UnityEngine;
 
 public class DebugGameManager : GameManager
 {
-    [Min(0.01f)] public float changeInterval = 1f;
-    private int index;
-    private float elapsed;
+    private int nextOrderIndex;
     private static readonly OrderItem[][] Pattern = {
         new[] { OrderItem.Burger, OrderItem.Fries, OrderItem.Soda },
         new[] { OrderItem.Fries },
@@ -19,18 +17,12 @@ public class DebugGameManager : GameManager
         {
             foreach (var items in Pattern) EnqueueOrder(new Order(items));
         }
-        else ReplaceCurrentOrder(new Order(Pattern[index]));
     }
 
-    private void Update()
+    protected override Order GenerateNextOrder()
     {
-        elapsed += Time.deltaTime;
-        float interval = Mathf.Max(0.01f, changeInterval);
-        while (elapsed >= interval)
-        {
-            elapsed -= interval;
-            index = (index + 1) % Pattern.Length;
-            ReplaceCurrentOrder(new Order(Pattern[index]));
-        }
+        var order = new Order(Pattern[nextOrderIndex]);
+        nextOrderIndex = (nextOrderIndex + 1) % Pattern.Length;
+        return order;
     }
 }

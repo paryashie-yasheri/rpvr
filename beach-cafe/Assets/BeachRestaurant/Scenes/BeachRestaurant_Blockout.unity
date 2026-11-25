@@ -4439,7 +4439,7 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 42
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -5465,8 +5465,8 @@ TextMesh:
   m_GameObject: {fileID: 622471428}
   m_Text: "\u0417\u0410\u041A\u0410\u0417:\n\u0431\u0443\u0440\u0433\u0435\u0440 + \u043A\u0430\u0440\u0442\u043E\u0448\u043A\u0430 + \u043D\u0430\u043F\u0438\u0442\u043E\u043A"
   m_OffsetZ: 0
-  m_CharacterSize: 0.0135
-  m_LineSpacing: 1
+  m_CharacterSize: 0.008
+  m_LineSpacing: 0.82
   m_Anchor: 4
   m_Alignment: 1
   m_TabSize: 4
@@ -6092,7 +6092,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DebugGameManager
   initialOrders: []
-  changeInterval: 1
+  basePointsPerOrder: 100
+  maximumTip: 50
+  tipWindowSeconds: 90
+  finePerBadItem: 25
 --- !u!4 &716113586
 Transform:
   m_ObjectHideFlags: 0
@@ -11810,7 +11813,7 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 42
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -13067,7 +13070,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 1.33144}
   m_SizeDelta: {x: 800, y: 920}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1218142196
@@ -16048,6 +16051,17 @@ Transform:
   - {fileID: 1585260177}
   m_Father: {fileID: 881189529}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1565404935 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5828280744214276062, guid: 493cadaa985295602a2a23501a8d5c84, type: 3}
+  m_PrefabInstance: {fileID: 4416817600393525456}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1be9baeacde66902a973da39e2b4a00, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrayContents
 --- !u!1 &1567495179
 GameObject:
   m_ObjectHideFlags: 0
@@ -18693,6 +18707,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1849857584}
   m_CullTransparentMesh: 1
+--- !u!1 &1855513596 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4155758296958797207, guid: d21fda14b3962160a89f5028bd5753ee, type: 3}
+  m_PrefabInstance: {fileID: 5833019679807017535}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1858460595
 GameObject:
   m_ObjectHideFlags: 0
@@ -22032,13 +22051,46 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4155758296958797207, guid: d21fda14b3962160a89f5028bd5753ee, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5833019679807017543}
   m_SourcePrefab: {fileID: 100100000, guid: d21fda14b3962160a89f5028bd5753ee, type: 3}
 --- !u!4 &5833019679807017536 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7981765876497893707, guid: d21fda14b3962160a89f5028bd5753ee, type: 3}
   m_PrefabInstance: {fileID: 5833019679807017535}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5833019679807017539 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1336580865954532941, guid: d21fda14b3962160a89f5028bd5753ee, type: 3}
+  m_PrefabInstance: {fileID: 5833019679807017535}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1855513596}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc1c7793877570f0bb973d7ba4bbffdd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HoverPressButton
+--- !u!114 &5833019679807017543
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1855513596}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e981d10c37915ffd3b7d6a856660409d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OrderHandoffController
+  manager: {fileID: 716113585}
+  bell: {fileID: 5833019679807017539}
+  activeTray: {fileID: 1565404935}
+  trayPrefab: {fileID: 3142721924617075736, guid: 493cadaa985295602a2a23501a8d5c84, type: 3}
+  trayParent: {fileID: 247458237}
+  handoffOffset: {x: 0, y: 0.32, z: 0.48}
+  handoffDuration: 1.1
 --- !u!1001 &7588238598141536448
 PrefabInstance:
   m_ObjectHideFlags: 0

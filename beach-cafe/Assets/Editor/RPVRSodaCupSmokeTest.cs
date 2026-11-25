@@ -108,7 +108,8 @@ public static class RPVRSodaCupSmokeTest
         Check(cup.GetComponent<ServingItem>().CanPlaceOnTray, "Closed cup can be served");
         Check(!dispenser.CanFill(fillable), "Closed cup blocks the dispenser");
         fillable.fillProgress = 0;
-        Check(!cup.GetComponent<ServingItem>().IsPrepared && !cup.GetComponent<ServingItem>().CanPlaceOnTray, "Empty lidded cup cannot satisfy a soda order");
+        Check(!cup.GetComponent<ServingItem>().IsPrepared && cup.GetComponent<ServingItem>().CanPlaceOnTray &&
+            !cup.GetComponent<ServingItem>().IsCookQualityCorrect, "Empty lidded cup can be delivered but receives a quality fine");
         fillable.fillProgress = 1;
         CheckCookingReadiness();
         var cupGrab = cup.GetComponent<XRGrabInteractable>();
@@ -140,14 +141,14 @@ public static class RPVRSodaCupSmokeTest
         stove.cookProgress = 1;
         Check(serving.IsPrepared, "Ready stove food is prepared");
         stove.cookProgress = 1.3f;
-        Check(!serving.CanPlaceOnTray, "Burnt stove food is not servable");
+        Check(serving.CanPlaceOnTray && !serving.IsCookQualityCorrect, "Burnt stove food can be delivered and receives a quality fine");
         stove.cookProgress = 1;
         var fryer = food.AddComponent<FryerCookable>();
         Check(!serving.IsPrepared, "Raw fried food is not prepared");
         fryer.fryProgress = 1;
         Check(serving.IsPrepared, "Ready fried food is prepared");
         fryer.fryProgress = 1.3f;
-        Check(!serving.CanPlaceOnTray, "Burnt fried food is not servable");
+        Check(serving.CanPlaceOnTray && !serving.IsCookQualityCorrect, "Burnt fried food can be delivered and receives a quality fine");
         UnityEngine.Object.Destroy(food);
     }
 }

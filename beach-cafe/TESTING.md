@@ -123,7 +123,7 @@ For context, the earlier original-look check at 553×704 measured 64.74 ms mean 
 
 In Edit Mode, run `SodaFillingSceneSetup.Setup()` to configure the existing drinks nozzle, cup liquid surface, and cooking progress bar. Hold an open upright cup below the nozzle for five seconds, remove it to pause, return to resume, then release the lid near the full cup to snap it on. An unfinished cup will not accept a lid. Soda stops automatically at full and cannot be served until lidded.
 
-`IPreparationProgress` now unifies stove, fryer, and soda progress/readiness events. The existing bar consumes this interface. `ServingItem.IsPrepared` checks preparation components throughout an item's hierarchy; tray acceptance and counts exclude unfinished/burnt food and unfinished soda.
+`IPreparationProgress` now unifies stove, fryer, and soda progress/readiness events. The existing bar consumes this interface. `ServingItem.IsPrepared` checks preparation components throughout an item's hierarchy. Tray acceptance checks assembly (complete burger, closed cup), while the order score separately fines undercooked, overcooked, or partially filled items.
 
 In Play Mode, run `RPVRSodaCupSmokeTest.Run()` and inspect `/tmp/rpvr-soda-cup-test.txt`. The final run passed: open-mouth collisions, early-lid rejection, gradual fill and rising surface, visible stream and FILLING percentage, removal/tilt pause, resumed fill and single ready event, FULL display and automatic shutoff, lid preview and release snapping, serving eligibility, shared stove/fryer raw/ready/burnt checks, and assembled grab/release. `RPVRPickupSmokeTest.Run()` also passed. The existing UnityOpenXR editor validation exception remains separate from compile and gameplay results.
 
@@ -152,3 +152,11 @@ Run `RPVRMenuRaycastSmokeTest.Run()` from the main menu and inspect `/tmp/rpvr-m
 Normal Play Mode domain and scene reloads are enabled in Project Settings. The previous disabled reloads retained XR Simulation subsystem registrations and stale scene/input state across sessions. Verify duplicate `XRSimulation-*` descriptor warnings by entering Play Mode repeatedly; do not suppress warnings in package code.
 
 The earlier menu smoke test passed settings persistence, raycasts, menu lifecycle, blocking new grabs, and resetting a fresh shift. Main/pause/settings were rendered and inspected in `/tmp/rpvr-main-menu.png`, `/tmp/rpvr-pause-menu.png`, and `/tmp/rpvr-settings-menu.png`; `/tmp/rpvr-settings-menu-ui.png` isolates the menu layer for a clear view of all six controls. Run the XR raycast smoke test against the current XR-only setup before headset validation.
+
+### Orders, tray handoff, and scoring
+
+The plate displays the current order as a checklist. Matching tray items cross out their line; extra items are called out separately. The bell only delivers an exact item-count match with required assemblies complete. Under/overcooked and partially filled items can still be served, but each incurs a 25-point fine. A correct item within its preparation ready range incurs no fine.
+
+Each delivered order gives 100 base points. A tip starts at 50 and decreases linearly to zero over 90 seconds. The plate shows the current tip, cash total, and last delivery breakdown. On a valid bell press, the served tray and its items lift and move away; the game then removes them and instantiates a clean tray at the pickup spot for the next queued order. The debug order manager no longer replaces orders on a timer; it queues a repeatable sequence and advances only on delivery.
+
+Run `RPVROrderSmokeTest.Run()` in Play Mode and inspect `/tmp/rpvr-orders/result.txt` for checklist text and fast/slow, perfect/undercooked/overcooked score checks. Press the bell with missing or extra items to verify it reports the mismatch without advancing; complete an order to observe the handoff and new tray. The earlier soda smoke test now treats an empty sealed cup and burnt items as deliverable quality faults rather than blocking tray placement.

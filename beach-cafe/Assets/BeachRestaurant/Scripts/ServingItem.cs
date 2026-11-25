@@ -4,6 +4,16 @@ public sealed class ServingItem : MonoBehaviour
 {
     public OrderItem itemType;
 
+    public bool IsCookQualityCorrect
+    {
+        get
+        {
+            foreach (var component in GetComponentsInChildren<MonoBehaviour>())
+                if (component is IPreparationProgress preparation && !preparation.IsReady) return false;
+            return true;
+        }
+    }
+
     public bool IsPrepared
     {
         get
@@ -18,7 +28,6 @@ public sealed class ServingItem : MonoBehaviour
     {
         get
         {
-            if (!IsPrepared) return false;
             if (itemType == OrderItem.Soda)
             {
                 var cup = GetComponent<SodaCupAssembly>();
