@@ -12865,8 +12865,9 @@ MonoBehaviour:
   fxVolumeLabel: {fileID: 1936515150}
   musicVolumeLabel: {fileID: 1683298473}
   viewer: {fileID: 2041780491}
-  menuDistance: 0.65
+  menuDistance: 0.85
   enableKeyboardLocomotion: 0
+  showMainMenuOnStart: 0
 --- !u!114 &1199845096
 MonoBehaviour:
   m_ObjectHideFlags: 0

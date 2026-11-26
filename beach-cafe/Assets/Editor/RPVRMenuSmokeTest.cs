@@ -12,6 +12,7 @@ using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
+using UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
 public static class RPVRMenuSmokeTest
@@ -40,7 +41,11 @@ public static class RPVRMenuSmokeTest
         bool passed = false;
         try
         {
-            Check(menu.CurrentScreen == CafeMenuController.Screen.Main && Time.timeScale == 1, "Startup keeps movement active behind the main menu");
+            Check(menu.CurrentScreen == CafeMenuController.Screen.Hidden && !menu.menuCanvas.gameObject.activeSelf && Time.timeScale == 1,
+                "The title menu is hidden by default while gameplay starts");
+            menu.OpenMainMenu();
+            yield return null;
+            Check(menu.CurrentScreen == CafeMenuController.Screen.Main, "The title menu can be opened when needed");
             Check(menu.menuCanvas.renderMode == RenderMode.WorldSpace, "Menu is an in-world canvas");
             var orderCard = GameObject.Find("Fixed Order Card");
             var forward = Vector3.ProjectOnPlane(menu.viewer.transform.forward, Vector3.up).normalized;
@@ -80,9 +85,17 @@ public static class RPVRMenuSmokeTest
             Click(menu, menu.mainPanel.transform.Find("Start Shift").gameObject);
             yield return null;
             Check(!menu.IsOpen && Time.timeScale == 1 && !AudioListener.pause, "Start resumes gameplay and audio");
+            var moveProvider = UnityEngine.Object.FindAnyObjectByType<DynamicMoveProvider>();
+            var playerRoot = moveProvider.transform.root;
+            var startPosition = playerRoot.position;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.UpArrow));
+            for (int frame = 0; frame < 20; frame++) yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            for (int frame = 0; frame < 2; frame++) yield return null;
+            Check(Vector3.Distance(startPosition, playerRoot.position) > .05f, "Editor keyboard input moves the XR origin during gameplay");
             RPVRPickupSmokeTest.Run();
             yield return Escape(keyboard);
-            Check(menu.CurrentScreen == CafeMenuController.Screen.Pause && Time.timeScale == 1 && AudioListener.pause, "Escape opens the menu while keeping movement active and audio paused");
+            Check(menu.CurrentScreen == CafeMenuController.Screen.Pause && Time.timeScale == 0 && AudioListener.pause, "Escape opens pause, freezes game time, and pauses audio");
             Check(!UnityEngine.Object.FindObjectsByType<LocomotionProvider>().Any(provider => provider.enabled), "Pause suspends locomotion without disabling UI");
             float frozen = Time.time;
             for (int frame = 0; frame < 3; frame++) yield return null;
@@ -90,7 +103,7 @@ public static class RPVRMenuSmokeTest
             Click(menu, menu.pausePanel.transform.Find("Settings").gameObject);
             yield return null;
             Click(menu, menu.settingsPanel.transform.Find("Back").gameObject);
-            Check(menu.CurrentScreen == CafeMenuController.Screen.Pause && Time.timeScale == 1, "Back returns settings to pause without stopping movement");
+            Check(menu.CurrentScreen == CafeMenuController.Screen.Pause && Time.timeScale == 0, "Back returns settings to the frozen pause screen");
             yield return Escape(keyboard);
             Check(!menu.IsOpen && Time.timeScale == 1, "Escape resumes the paused shift");
             menu.PauseGame();
