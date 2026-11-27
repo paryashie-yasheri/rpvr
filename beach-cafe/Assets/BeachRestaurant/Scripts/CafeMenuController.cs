@@ -27,7 +27,9 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     public Text fxVolumeLabel;
     public Text musicVolumeLabel;
     public Camera viewer;
-    public float menuDistance = .85f;
+    public float menuDistance = .95f;
+    public float menuSideOffset = .32f;
+    public float menuVerticalOffset = .1f;
     [Tooltip("Enable IJKL and arrow-key locomotion for keyboard builds. XR controller sticks stay enabled either way.")]
     public bool enableKeyboardLocomotion;
     [Tooltip("Show the title menu on launch. Enable for builds that should start at the title screen.")]
@@ -48,7 +50,8 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     private readonly List<bool> previousHandUI = new List<bool>();
     private readonly List<LocomotionProvider> pausedLocomotionProviders = new List<LocomotionProvider>();
     private readonly List<bool> previousLocomotionEnabled = new List<bool>();
-    private bool locomotionSuspended;
+    private bool locomotionStateCached;
+    private bool previousStrafeEnabled;
     private XRUIInputModule uiInput;
     private bool previousXRInput, previousMouseInput, previousTouchInput, previousGamepadInput, previousJoystickInput;
     private bool previousTrackedRaycaster;
@@ -85,7 +88,7 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         {
             showMainMenuAfterReload = false;
             started = true;
-            Show(Screen.Hidden, false);
+            Show(Screen.Hidden);
         }
     }
 
@@ -118,14 +121,14 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     public void StartGame()
     {
         started = true;
-        Show(Screen.Hidden, false);
+        Show(Screen.Hidden);
     }
 
     public void OpenMainMenu()
     {
         showMainMenuAfterReload = false;
         started = true;
-        Show(Screen.Main, true);
+        Show(Screen.Main);
     }
 
     public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable interactable)
@@ -138,12 +141,12 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 
     public void PauseGame()
     {
-        if (started && !IsOpen) Show(Screen.Pause, true);
+        if (started && !IsOpen) Show(Screen.Pause);
     }
 
     public void ResumeGame()
     {
-        if (started) Show(Screen.Hidden, false);
+        if (started) Show(Screen.Hidden);
     }
 
     public void TogglePause()
@@ -158,12 +161,12 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         if (CurrentScreen != Screen.Main && CurrentScreen != Screen.Pause) return;
         settingsOrigin = CurrentScreen;
         SyncSettings();
-        Show(Screen.Settings, false);
+        Show(Screen.Settings);
     }
 
     public void Back()
     {
-        if (CurrentScreen == Screen.Settings) Show(settingsOrigin, false);
+        if (CurrentScreen == Screen.Settings) Show(settingsOrigin);
     }
 
     public void ReturnToMainMenu()
@@ -207,14 +210,15 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         float distance = menuDistance;
         if (Physics.SphereCast(viewer.transform.position, .2f, forward, out var hit, menuDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             distance = Mathf.Clamp(hit.distance - .05f, .7f, menuDistance);
-        var position = viewer.transform.position + forward * distance;
-        position.y = Mathf.Max(1f, viewer.transform.position.y - .2f);
+        var right = Vector3.ProjectOnPlane(viewer.transform.right, Vector3.up).normalized;
+        var position = viewer.transform.position + forward * distance + right * menuSideOffset;
+        position.y = Mathf.Max(1f, viewer.transform.position.y + menuVerticalOffset);
         menuCanvas.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
         menuCanvas.transform.localScale = Vector3.one * (.00085f * distance / menuDistance);
         menuCanvas.worldCamera = viewer;
     }
 
-    private void Show(Screen screen, bool reposition)
+    private void Show(Screen screen)
     {
         CurrentScreen = screen;
         if (IsOpen) PauseWorld();
@@ -223,7 +227,6 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         mainPanel.SetActive(screen == Screen.Main);
         pausePanel.SetActive(screen == Screen.Pause);
         settingsPanel.SetActive(screen == Screen.Settings);
-        if (reposition) PlaceInFrontOfViewer();
         if (screen != Screen.Hidden) ApplyScreenRuntimeState(screen);
     }
 
@@ -250,35 +253,58 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
             (screen == Screen.Settings && settingsOrigin == Screen.Pause);
         if (pauseSimulation)
         {
-            if (!locomotionSuspended)
-            {
-                pausedLocomotionProviders.Clear();
-                previousLocomotionEnabled.Clear();
-                foreach (var provider in FindObjectsByType<LocomotionProvider>())
-                {
-                    pausedLocomotionProviders.Add(provider);
-                    previousLocomotionEnabled.Add(provider.enabled);
-                    provider.enabled = false;
-                }
-                locomotionSuspended = true;
-            }
+            CacheLocomotionState();
+            foreach (var provider in pausedLocomotionProviders)
+                if (provider) provider.enabled = false;
             Time.timeScale = 0;
             return;
         }
 
-        RestoreLocomotionProviders();
+        bool shouldAllowMovement = screen == Screen.Main ||
+            (screen == Screen.Settings && settingsOrigin == Screen.Main);
+        if (shouldAllowMovement)
+        {
+            CacheLocomotionState();
+            var moveProvider = FindAnyObjectByType<DynamicMoveProvider>();
+            if (moveProvider)
+            {
+                moveProvider.enableStrafe = true;
+                moveProvider.enabled = true;
+            }
+        }
+        else
+        {
+            RestoreLocomotionProviders();
+        }
         Time.timeScale = 1;
+    }
+
+    private void CacheLocomotionState()
+    {
+        if (locomotionStateCached) return;
+        pausedLocomotionProviders.Clear();
+        previousLocomotionEnabled.Clear();
+        foreach (var provider in FindObjectsByType<LocomotionProvider>())
+        {
+            pausedLocomotionProviders.Add(provider);
+            previousLocomotionEnabled.Add(provider.enabled);
+        }
+        var moveProvider = FindAnyObjectByType<DynamicMoveProvider>();
+        previousStrafeEnabled = moveProvider && moveProvider.enableStrafe;
+        locomotionStateCached = true;
     }
 
     private void RestoreLocomotionProviders()
     {
-        if (!locomotionSuspended) return;
+        if (!locomotionStateCached) return;
         for (int index = 0; index < pausedLocomotionProviders.Count; index++)
             if (pausedLocomotionProviders[index])
                 pausedLocomotionProviders[index].enabled = previousLocomotionEnabled[index];
+        var moveProvider = FindAnyObjectByType<DynamicMoveProvider>();
+        if (moveProvider) moveProvider.enableStrafe = previousStrafeEnabled;
         pausedLocomotionProviders.Clear();
         previousLocomotionEnabled.Clear();
-        locomotionSuspended = false;
+        locomotionStateCached = false;
     }
 
     private void ConfigureMenuRayInput()

@@ -11,17 +11,23 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 public static class CafeMenuSceneSetup
 {
-    private static readonly Color Background = new Color(.025f, .065f, .09f, .98f);
-    private static readonly Color Surface = new Color(.07f, .15f, .19f);
-    private static readonly Color Accent = new Color(1f, .69f, .26f);
-    private static readonly Color Ink = new Color(.96f, .94f, .86f);
+    private static readonly Color Background = new Color(.98f, .91f, .74f, .98f);
+    private static readonly Color Surface = new Color(.54f, .83f, .76f);
+    private static readonly Color Accent = new Color(1f, .38f, .23f);
+    private static readonly Color Ink = new Color(.08f, .22f, .24f);
 
     [MenuItem("Beach Restaurant/Setup World Space Menus")]
     public static void Setup()
     {
         if (Application.isPlaying) throw new System.InvalidOperationException("Stop Play Mode first.");
         var existing = GameObject.Find("Cafe Menus");
-        if (existing) Object.DestroyImmediate(existing);
+        if (existing)
+        {
+            ApplySummerStyle(existing);
+            EditorSceneManager.MarkSceneDirty(existing.scene);
+            EditorSceneManager.SaveOpenScenes();
+            return;
+        }
         var root = new GameObject("Cafe Menus");
         var graphics = root.AddComponent<CafeGraphicsSettings>();
         graphics.visuals = Object.FindAnyObjectByType<CafeVisualOptions>();
@@ -40,13 +46,12 @@ public static class CafeMenuSceneSetup
         menu.menuCanvas = canvas;
         Image("Backdrop", canvasRect, new Vector2(800, 920), Vector2.zero, Background);
         Image("Accent", canvasRect, new Vector2(680, 5), new Vector2(0, 395), Accent);
-        Label("Brand", canvasRect, "BEACH CAFE", new Vector2(680, 54), new Vector2(0, 428), 30, Accent);
+        Label("Brand", canvasRect, "BEACH CAFE", new Vector2(680, 54), new Vector2(0, 428), 30, Ink);
         menu.mainPanel = Panel("Main Menu", canvasRect);
-        Label("Title", menu.mainPanel.transform, "A fresh shift awaits", new Vector2(680, 90), new Vector2(0, 215), 42, Ink);
-        Label("Description", menu.mainPanel.transform, "Cook, pour, and serve by the sea.", new Vector2(680, 50), new Vector2(0, 145), 25, Ink);
-        Button("Start Shift", menu.mainPanel.transform, -5, menu.StartGame, true);
-        Button("Settings", menu.mainPanel.transform, -100, menu.OpenSettings);
-        Button("Quit", menu.mainPanel.transform, -195, menu.QuitGame);
+        Label("Title", menu.mainPanel.transform, "Ready to serve?", new Vector2(680, 90), new Vector2(0, 205), 42, Ink);
+        Button("Start Shift", menu.mainPanel.transform, 45, menu.StartGame, true);
+        Button("Settings", menu.mainPanel.transform, -55, menu.OpenSettings);
+        Button("Quit", menu.mainPanel.transform, -155, menu.QuitGame);
         menu.pausePanel = Panel("Pause Menu", canvasRect);
         Label("Title", menu.pausePanel.transform, "Shift paused", new Vector2(680, 90), new Vector2(0, 215), 42, Ink);
         Button("Resume", menu.pausePanel.transform, 85, menu.ResumeGame, true);
@@ -62,7 +67,7 @@ public static class CafeMenuSceneSetup
             var row = Image(names[index], menu.settingsPanel.transform, new Vector2(680, 46), new Vector2(0, 270 - index * 54), Surface);
             var toggle = row.gameObject.AddComponent<Toggle>();
             toggle.targetGraphic = row;
-            var box = Image("Checkbox", row.transform, new Vector2(38, 38), new Vector2(295, 0), new Color(.02f, .04f, .05f));
+            var box = Image("Checkbox", row.transform, new Vector2(38, 38), new Vector2(295, 0), new Color(.13f, .34f, .32f));
             var check = Image("Enabled", box.transform, new Vector2(26, 26), Vector2.zero, Accent);
             toggle.graphic = check;
             box.raycastTarget = false;
@@ -104,12 +109,89 @@ public static class CafeMenuSceneSetup
 
     private static GameObject Panel(string name, Transform parent) => Rect(name, parent, new Vector2(800, 920), Vector2.zero).gameObject;
 
+    private static void ApplySummerStyle(GameObject root)
+    {
+        var menu = root.GetComponent<CafeMenuController>();
+        menu.menuDistance = .95f;
+        menu.menuVerticalOffset = .1f;
+        menu.PlaceInFrontOfViewer();
+        var canvas = menu.menuCanvas.transform;
+        SetImage(canvas.Find("Backdrop"), Background);
+        SetImage(canvas.Find("Accent"), Accent);
+        SetText(canvas.Find("Brand"), Ink);
+
+        var main = menu.mainPanel.transform;
+        var description = main.Find("Description");
+        if (description) Object.DestroyImmediate(description.gameObject);
+        var title = main.Find("Title");
+        SetText(title, Ink);
+        SetLabelText(title, "Ready to serve?");
+        title.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 205);
+        SetButton(main, "Start Shift", 45, Accent);
+        SetButton(main, "Settings", -55, Surface);
+        SetButton(main, "Quit", -155, Surface);
+
+        SetButton(menu.pausePanel.transform, "Resume", 85, Accent);
+        SetButton(menu.pausePanel.transform, "Settings", -10, Surface);
+        SetButton(menu.pausePanel.transform, "Main Menu", -105, Surface);
+        SetButton(menu.pausePanel.transform, "Quit", -200, Surface);
+        SetText(menu.pausePanel.transform.Find("Title"), Ink);
+        SetText(menu.settingsPanel.transform.Find("Title"), Ink);
+        SetText(canvas.Find("Controls"), Ink);
+
+        foreach (var toggle in menu.graphicsToggles)
+        {
+            toggle.targetGraphic.color = Surface;
+            SetColors(toggle);
+            SetText(toggle.transform.Find("Label"), Ink);
+            SetImage(toggle.transform.Find("Checkbox"), new Color(.13f, .34f, .32f));
+            SetImage(toggle.transform.Find("Checkbox/Enabled"), Accent);
+        }
+
+        foreach (var slider in new[] { menu.fxVolumeSlider, menu.musicVolumeSlider })
+        {
+            SetImage(slider.transform, new Color(.13f, .34f, .32f));
+            SetImage(slider.fillRect, Accent);
+            SetImage(slider.handleRect, new Color(1f, .96f, .84f));
+            SetColors(slider);
+        }
+        SetText(menu.fxVolumeLabel.transform, Ink);
+        SetText(menu.musicVolumeLabel.transform, Ink);
+        SetText(menu.settingsPanel.transform.Find("Saved Hint"), Ink);
+        SetButton(menu.settingsPanel.transform, "Back", -343, Accent);
+    }
+
+    private static void SetButton(Transform parent, string name, float vertical, Color color)
+    {
+        var button = parent.Find(name);
+        var image = button.GetComponent<Image>();
+        image.color = color;
+        button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, vertical);
+        SetColors(button.GetComponent<Button>());
+        SetText(button.Find("Label"), Ink);
+    }
+
+    private static void SetImage(Transform target, Color color)
+    {
+        if (target && target.TryGetComponent(out Image image)) image.color = color;
+    }
+
+    private static void SetText(Transform target, Color color)
+    {
+        if (target && target.TryGetComponent(out Text text)) text.color = color;
+    }
+
+    private static void SetLabelText(Transform target, string value)
+    {
+        if (target && target.TryGetComponent(out Text text)) text.text = value;
+    }
+
     private static Slider VolumeSlider(string name, Transform parent, float vertical, out Text label)
     {
         var row = Image(name + " Row", parent, new Vector2(680, 80), new Vector2(0, vertical), Surface);
         row.raycastTarget = false;
         label = Label("Label", row.transform, name + "  100%", new Vector2(620, 32), new Vector2(0, 22), 23, Ink, TextAnchor.MiddleLeft);
-        var track = Image(name + " Slider", row.transform, new Vector2(640, 40), new Vector2(0, -15), new Color(.02f, .04f, .05f));
+        var track = Image(name + " Slider", row.transform, new Vector2(640, 40), new Vector2(0, -15), new Color(.13f, .34f, .32f));
         var slider = track.gameObject.AddComponent<Slider>();
         var fillArea = Rect("Fill Area", track.transform, new Vector2(600, 10), Vector2.zero);
         var fill = Image("Fill", fillArea, new Vector2(600, 10), Vector2.zero, Accent);
@@ -167,19 +249,49 @@ public static class CafeMenuSceneSetup
         var button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
         SetColors(button);
-        Label("Label", image.transform, name, new Vector2(650, 70), Vector2.zero, 30, primary ? Background : Ink);
+        Label("Label", image.transform, name, new Vector2(650, 70), Vector2.zero, 30, Ink);
         UnityEventTools.AddPersistentListener(button.onClick, action);
     }
 
     private static void SetColors(Selectable selectable)
     {
+        var baseColor = selectable.targetGraphic ? selectable.targetGraphic.color : Color.white;
         var colors = selectable.colors;
-        colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f);
-        colors.pressedColor = new Color(.72f, .85f, .9f);
-        colors.selectedColor = colors.normalColor;
+        colors.normalColor = baseColor;
+        colors.highlightedColor = baseColor;
+        colors.pressedColor = baseColor;
+        colors.selectedColor = baseColor;
+        colors.disabledColor = baseColor;
+        colors.colorMultiplier = 1f;
         selectable.colors = colors;
         var navigation = selectable.navigation;
         navigation.mode = Navigation.Mode.None;
         selectable.navigation = navigation;
+
+        var existing = selectable.transform.Find("Hover White Overlay");
+        RectTransform overlayRect;
+        Image overlay;
+        if (existing)
+        {
+            overlayRect = existing.GetComponent<RectTransform>();
+            overlay = existing.GetComponent<Image>();
+        }
+        else
+        {
+            overlayRect = Rect("Hover White Overlay", selectable.transform, Vector2.zero, Vector2.zero);
+            overlay = overlayRect.gameObject.AddComponent<Image>();
+        }
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.pivot = new Vector2(.5f, .5f);
+        overlayRect.offsetMin = Vector2.zero;
+        overlayRect.offsetMax = Vector2.zero;
+        overlay.raycastTarget = false;
+        overlay.color = new Color(1f, 1f, 1f, .1f);
+        overlayRect.SetAsFirstSibling();
+        overlay.gameObject.SetActive(false);
+        var hover = selectable.GetComponent<UIWhiteHoverOverlay>();
+        if (!hover) hover = selectable.gameObject.AddComponent<UIWhiteHoverOverlay>();
+        hover.overlay = overlay;
     }
 }
