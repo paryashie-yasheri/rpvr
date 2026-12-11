@@ -1,12 +1,13 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class DebugGameManager : GameManager
 {
-    private int nextOrderIndex;
-    private static readonly OrderItem[][] Pattern = {
-        new[] { OrderItem.Burger, OrderItem.Fries, OrderItem.Soda },
-        new[] { OrderItem.Fries },
-        new[] { OrderItem.Soda, OrderItem.Burger }
+    private const int InitialOrderCount = 3;
+    private static readonly OrderItem[] MenuItems = {
+        OrderItem.Burger,
+        OrderItem.Fries,
+        OrderItem.Soda
     };
 
     protected override void Awake()
@@ -15,14 +16,23 @@ public class DebugGameManager : GameManager
         if (Instance != this) return;
         if (Orders.Count == 0)
         {
-            foreach (var items in Pattern) EnqueueOrder(new Order(items));
+            for (int index = 0; index < InitialOrderCount; index++)
+                EnqueueOrder(CreateRandomOrder());
         }
     }
 
-    protected override Order GenerateNextOrder()
+    protected override Order GenerateNextOrder() => CreateRandomOrder();
+
+    private static Order CreateRandomOrder()
     {
-        var order = new Order(Pattern[nextOrderIndex]);
-        nextOrderIndex = (nextOrderIndex + 1) % Pattern.Length;
-        return order;
+        var shuffledItems = new List<OrderItem>(MenuItems);
+        for (int index = shuffledItems.Count - 1; index > 0; index--)
+        {
+            int swapIndex = Random.Range(0, index + 1);
+            (shuffledItems[index], shuffledItems[swapIndex]) = (shuffledItems[swapIndex], shuffledItems[index]);
+        }
+
+        int itemCount = Random.Range(1, shuffledItems.Count + 1);
+        return new Order(shuffledItems.GetRange(0, itemCount).ToArray());
     }
 }

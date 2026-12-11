@@ -50,11 +50,16 @@ public sealed class HoverPressButton : MonoBehaviour, IXRSelectFilter
         return true;
     }
 
-    private void OnSelectEntered(SelectEnterEventArgs args) => Press();
+    private void OnSelectEntered(SelectEnterEventArgs args)
+    {
+        Debug.Log($"Button '{name}' selected by {args.interactorObject.transform.name}.", this);
+        Press();
+    }
 
     public void Press()
     {
         if (!isActiveAndEnabled) return;
+        Debug.Log($"Button '{name}' pressed.", this);
         pressedAt = Time.time;
         animating = true;
         Pressed?.Invoke();

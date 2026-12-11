@@ -44,8 +44,13 @@ public class GameManager : MonoBehaviour
     [Min(0)] public int maximumTip = 50;
     [Min(1f)] public float tipWindowSeconds = 90f;
     [Min(0)] public int finePerBadItem = 25;
+    [Header("Playtest shift")]
+    [Min(1f)] public float shiftDurationSeconds = 180f;
     private readonly Queue<Order> orders = new Queue<Order>();
     private float currentOrderStartedAt;
+    private float shiftSecondsRemaining;
+    private bool shiftStarted;
+    private bool shiftEnded;
     private TrayContents activeTray;
     private string lastDeliveryMessage = "";
     private int money;
@@ -56,11 +61,25 @@ public class GameManager : MonoBehaviour
     public event Action OrdersChanged;
     public event Action StateChanged;
     public event Action<TrayContents> ActiveTrayChanged;
+    public event Action ShiftEnded;
     public TrayContents ActiveTray => activeTray;
     public int Money => money;
     public int OrdersServed => ordersServed;
     public string LastDeliveryMessage => lastDeliveryMessage;
-    public int CurrentTip => CurrentOrder == null ? 0 : CalculateTip(Time.time - currentOrderStartedAt, maximumTip, tipWindowSeconds);
+    public bool ShiftStarted => shiftStarted;
+    public bool IsShiftOver => shiftEnded;
+    public float ShiftSecondsRemaining => Mathf.Max(0f, shiftSecondsRemaining);
+    public string ShiftClock
+    {
+        get
+        {
+            int seconds = Mathf.CeilToInt(ShiftSecondsRemaining);
+            return $"{seconds / 60:00}:{seconds % 60:00}";
+        }
+    }
+    public int CurrentTip => !shiftStarted || shiftEnded || CurrentOrder == null
+        ? 0
+        : CalculateTip(Time.time - currentOrderStartedAt, maximumTip, tipWindowSeconds);
 
     protected virtual void Awake()
     {
@@ -74,6 +93,14 @@ public class GameManager : MonoBehaviour
         foreach (var order in initialOrders) if (order != null) orders.Enqueue(order);
         activeTray = FindAnyObjectByType<TrayContents>();
         currentOrderStartedAt = Time.time;
+        shiftSecondsRemaining = shiftDurationSeconds;
+    }
+
+    private void Update()
+    {
+        if (!shiftStarted || shiftEnded) return;
+        shiftSecondsRemaining = Mathf.Max(0f, shiftSecondsRemaining - Time.deltaTime);
+        if (shiftSecondsRemaining <= 0f) EndShift();
     }
 
     protected virtual void OnDestroy()
@@ -88,6 +115,27 @@ public class GameManager : MonoBehaviour
         orders.Enqueue(order);
         if (wasEmpty) currentOrderStartedAt = Time.time;
         OrdersChanged?.Invoke();
+        StateChanged?.Invoke();
+    }
+
+    public void StartShift()
+    {
+        if (shiftStarted || shiftEnded) return;
+        shiftStarted = true;
+        shiftSecondsRemaining = Mathf.Max(1f, shiftDurationSeconds);
+        currentOrderStartedAt = Time.time;
+        money = 0;
+        ordersServed = 0;
+        lastDeliveryMessage = "";
+        StateChanged?.Invoke();
+    }
+
+    private void EndShift()
+    {
+        if (shiftEnded) return;
+        shiftSecondsRemaining = 0f;
+        shiftEnded = true;
+        ShiftEnded?.Invoke();
         StateChanged?.Invoke();
     }
 
@@ -133,6 +181,11 @@ public class GameManager : MonoBehaviour
     public bool EvaluateDelivery(IReadOnlyList<ServingItem> items, out OrderDeliveryReceipt receipt)
     {
         receipt = null;
+        if (shiftEnded)
+        {
+            SetDeliveryMessage("Shift over. Final cash: $" + money);
+            return false;
+        }
         var order = CurrentOrder;
         if (order == null)
         {
@@ -163,7 +216,7 @@ public class GameManager : MonoBehaviour
         if (orders.Count > 0) orders.Dequeue();
         ordersServed++;
         money += receipt.NetPoints;
-        if (orders.Count == 0)
+        if (!shiftEnded && orders.Count == 0)
         {
             var next = GenerateNextOrder();
             if (next != null) orders.Enqueue(next);

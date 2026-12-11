@@ -1,5 +1,50 @@
 # Testing VR item pickup
 
+## Three-minute playtest shift
+
+1. Open `Assets/BeachRestaurant/Scenes/BeachRestaurant_Blockout.unity` and press Play.
+2. Choose **Start Shift**. The order board timer starts at 03:00; each order randomly selects one to three different menu items. Cash increases when the bell accepts a complete matching tray.
+3. Use the five labeled buttons on the under-counter stock station at the front-left of the workstation to dispense bottom buns, top buns, patties, raw fries, or empty cups onto its pickup shelf. Press a button again whenever another portion is needed.
+4. Deliver matching orders before the timer reaches zero. At 00:00, the order board and end screen show total final cash and orders served. A delivery started with the bell before zero finishes its handoff and is included in the final cash.
+
+## Playtest workflow checks
+
+Run these checks in the main scene with Play Mode active. Start from a fresh scene so the stock pickup shelf is clear. Use the XR Device Simulator controls below, or the headset controllers. Record pass/fail for each row.
+
+### Stock and use each ingredient
+
+| Item | Workflow | Pass condition |
+| --- | --- | --- |
+| Bottom Bun | Press **Bottom**. Grab the dispensed bun and release it as the base in the burger assembly area. Check its shape against the original scene bun. | One bun appears on the pickup shelf, can be grabbed and released, and becomes the burger base. The original bun visual is still in use. |
+| Patty | Press **Patty**. Grab it, place it on the grill, wait for its cook progress to reach ready, then release it onto the bottom bun. | The item cooks on the grill, shows its ready state, and snaps into the burger assembly. |
+| Top Bun | Press **Top**. Grab it and release it onto the assembled patty. | The top bun snaps into place and closes the burger. The original bun visual is still in use. |
+| Raw Fries | Press **Fries**. Grab the portion and place it in the fryer. Lift the fryer basket after the fries reach ready. | Fry progress advances while the fries are in the fryer; the basket transfers a ready portion to the hand, and the fries can be placed on a tray. |
+| Empty Cup | Press **Cup**. Grab the cup, hold it upright under the soda spout until full, then fit a lid. | The cup fills only while upright and aligned under the spout; the lid snaps on after filling, and the soda can be placed on a tray. |
+
+For **each** stock button, also check the dispenser cycle: press once and confirm exactly one item appears; press again while the shelf is occupied and confirm no duplicate appears; grab and move the item clear of the shelf, press again, and confirm a fresh item appears. Repeat the workflow twice for each button to catch one-shot event bindings.
+
+### Shift clock and final cash
+
+1. Start a fresh Play session. Confirm the title screen does not consume shift time. Choose **Start Shift** and confirm the order board shows **03:00**.
+2. Pause for several seconds. Confirm the clock stops; resume and confirm it continues from the same time.
+3. Deliver one complete matching order. Confirm cash increases once. Deliver an incomplete or mismatched tray and confirm cash does not increase.
+4. For the end-of-shift check, start another fresh session and let the clock reach **00:00**. Confirm the results screen shows final cash and orders served, new deliveries are rejected, and the clock does not go below zero.
+5. In a separate end-of-shift run, ring the bell just before **00:00** and let the handoff finish. Confirm that accepted delivery is included in the displayed final cash.
+
+### Automated restock and pickup smoke test
+
+With the main scene running in Play Mode, the pickup shelf clear, and the Right Controller not holding anything, run one command per item:
+
+```sh
+unity command eval --project-path /path/to/rpvr/beach-cafe 'UnityEngine.Object.FindAnyObjectByType<GameManager>().StartCoroutine(RPVRRestockWorkflowSmokeTest.Run("Bottom Bun")); return "started";'
+unity command eval --project-path /path/to/rpvr/beach-cafe 'return RPVRRestockWorkflowSmokeTest.Status;'
+# Repeat using Top Bun, Patty, Raw Fries, and Empty Cup in place of Bottom Bun.
+```
+
+Each item test checks all five button-to-prefab mappings and prefab components, then verifies that its button spawns exactly one item at the pickup point, the occupied shelf blocks a duplicate, XRI can grab/release the item with gravity restored, and the button can dispense again after the shelf is cleared. Each run logs the tested item's pass line and destroys its test items afterward.
+
+Verification on 2026-12-10 (Unity 6000.6.5f1): all five item runs passed, Play Mode exited, and no test supply objects remained in the scene. The Editor reported no compilation failure. During Play Mode, the scene also emitted existing `CookingProgressBar` and XRI affordance null-reference errors plus invalid AABB messages; these did not fail the restock tests and should be investigated separately before the playtest.
+
 ## XR Device Simulator
 
 1. Open `Assets/BeachRestaurant/Scenes/BeachRestaurant_Blockout.unity` and press Play.
@@ -157,6 +202,6 @@ The earlier menu smoke test passed settings persistence, raycasts, menu lifecycl
 
 The plate displays the current order as a checklist. Matching tray items cross out their line; extra items are called out separately. The bell only delivers an exact item-count match with required assemblies complete. Under/overcooked and partially filled items can still be served, but each incurs a 25-point fine. A correct item within its preparation ready range incurs no fine.
 
-Each delivered order gives 100 base points. A tip starts at 50 and decreases linearly to zero over 90 seconds. The plate shows the current tip, cash total, and last delivery breakdown. On a valid bell press, the served tray and its items lift and move away; the game then removes them and instantiates a clean tray at the pickup spot for the next queued order. The debug order manager no longer replaces orders on a timer; it queues a repeatable sequence and advances only on delivery.
+Each delivered order gives 100 base points. A tip starts at 50 and decreases linearly to zero over 90 seconds. The plate shows the current tip, cash total, and last delivery breakdown. On a valid bell press, the served tray and its items lift and move away; the game then removes them and instantiates a clean tray at the pickup spot for the next queued order. The debug order manager creates three random starting tasks, then generates another random task after each delivery. A task contains one to three different menu items.
 
 Run `RPVROrderSmokeTest.Run()` in Play Mode and inspect `/tmp/rpvr-orders/result.txt` for checklist text and fast/slow, perfect/undercooked/overcooked score checks. Press the bell with missing or extra items to verify it reports the mismatch without advancing; complete an order to observe the handoff and new tray. The earlier soda smoke test now treats an empty sealed cup and burnt items as deliverable quality faults rather than blocking tray placement.

@@ -22,7 +22,8 @@ public sealed class CookingProgressBar : MonoBehaviour
 
     private void Awake()
     {
-        preparation = GetComponent<IPreparationProgress>();
+        foreach (var behaviour in GetComponents<MonoBehaviour>())
+            if (behaviour is IPreparationProgress value) { preparation = value; break; }
         if (preparation == null) { enabled = false; return; }
         var root = new GameObject("Cooking Progress", typeof(RectTransform), typeof(Canvas));
         root.transform.SetParent(transform, false);
@@ -63,6 +64,7 @@ public sealed class CookingProgressBar : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (preparation == null || !panel) return;
         bool visible = IsCooking;
         panel.gameObject.SetActive(visible);
         if (!visible) return;

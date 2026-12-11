@@ -14,11 +14,14 @@ using UnityEngine.EventSystems;
 
 public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 {
-    public enum Screen { Hidden, Main, Pause, Settings }
+    public enum Screen { Hidden, Main, Pause, Settings, Results }
     public Canvas menuCanvas;
     public GameObject mainPanel;
     public GameObject pausePanel;
     public GameObject settingsPanel;
+    public GameObject resultsPanel;
+    public Text resultsCashLabel;
+    public Text resultsSummaryLabel;
     public Toggle[] graphicsToggles;
     public CafeGraphicsSettings graphics;
     public CafeAudioSettings audioSettings;
@@ -40,6 +43,7 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     private Screen settingsOrigin;
     private bool ownsPause;
     private bool started;
+    private GameManager gameManager;
     private static bool showMainMenuAfterReload;
     private InputAction pauseAction;
     private float previousTimeScale;
@@ -82,6 +86,12 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     {
         ConfigureKeyboardLocomotion();
         SyncSettings();
+        gameManager = GameManager.Instance;
+        if (gameManager)
+        {
+            gameManager.ShiftEnded += OnShiftEnded;
+            gameManager.StateChanged += OnGameStateChanged;
+        }
         if (showMainMenuOnStart || showMainMenuAfterReload)
             OpenMainMenu();
         else
@@ -120,8 +130,16 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 
     public void StartGame()
     {
+        if (GameManager.Instance) GameManager.Instance.StartShift();
         started = true;
         Show(Screen.Hidden);
+    }
+
+    public void ShowResults()
+    {
+        UpdateResultsText();
+        started = true;
+        Show(Screen.Results);
     }
 
     public void OpenMainMenu()
@@ -197,8 +215,8 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 
     private void UpdateVolumeLabels()
     {
-        fxVolumeLabel.text = "FX volume  " + Mathf.RoundToInt(audioSettings.FXVolume * 100) + "%";
-        musicVolumeLabel.text = "BG music volume  " + Mathf.RoundToInt(audioSettings.MusicVolume * 100) + "%";
+        fxVolumeLabel.text = "SFX  " + Mathf.RoundToInt(audioSettings.FXVolume * 100) + "%";
+        musicVolumeLabel.text = "MUSIC  " + Mathf.RoundToInt(audioSettings.MusicVolume * 100) + "%";
     }
 
     public void PlaceInFrontOfViewer()
@@ -214,7 +232,7 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         var position = viewer.transform.position + forward * distance + right * menuSideOffset;
         position.y = Mathf.Max(1f, viewer.transform.position.y + menuVerticalOffset);
         menuCanvas.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
-        menuCanvas.transform.localScale = Vector3.one * (.00085f * distance / menuDistance);
+        menuCanvas.transform.localScale = Vector3.one * (.0008f * distance / menuDistance);
         menuCanvas.worldCamera = viewer;
     }
 
@@ -227,7 +245,24 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         mainPanel.SetActive(screen == Screen.Main);
         pausePanel.SetActive(screen == Screen.Pause);
         settingsPanel.SetActive(screen == Screen.Settings);
+        if (resultsPanel) resultsPanel.SetActive(screen == Screen.Results);
         if (screen != Screen.Hidden) ApplyScreenRuntimeState(screen);
+    }
+
+    private void OnShiftEnded() => ShowResults();
+
+    private void OnGameStateChanged()
+    {
+        if (CurrentScreen == Screen.Results) UpdateResultsText();
+    }
+
+    private void UpdateResultsText()
+    {
+        var manager = gameManager ? gameManager : GameManager.Instance;
+        if (!manager) return;
+        if (resultsCashLabel) resultsCashLabel.text = "$" + manager.Money;
+        if (resultsSummaryLabel)
+            resultsSummaryLabel.text = $"Orders served: {manager.OrdersServed}";
     }
 
     private void PauseWorld()
@@ -249,7 +284,7 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 
     private void ApplyScreenRuntimeState(Screen screen)
     {
-        bool pauseSimulation = screen == Screen.Pause ||
+        bool pauseSimulation = screen == Screen.Pause || screen == Screen.Results ||
             (screen == Screen.Settings && settingsOrigin == Screen.Pause);
         if (pauseSimulation)
         {
@@ -369,6 +404,11 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     {
         foreach (var hand in hands)
             if (hand) hand.selectFilters.Remove(this);
+        if (gameManager)
+        {
+            gameManager.ShiftEnded -= OnShiftEnded;
+            gameManager.StateChanged -= OnGameStateChanged;
+        }
         pauseAction?.Dispose();
     }
 }

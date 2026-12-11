@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -33,8 +34,29 @@ public sealed class RPVROrderSmokeTestRunner : MonoBehaviour
             var manager = GameManager.Instance;
             var label = FindAnyObjectByType<OrderLabel>().GetComponent<TextMesh>();
             Check(manager && manager.CurrentOrder != null, "A current order is available");
-            Check(label.text.Contains("ORDER 1") && label.text.Contains("Burger") && label.text.Contains("Fries") &&
-                label.text.Contains("Soda") && label.text.Contains("CASH"), "Plate shows the active order and score");
+            Check(label.text.Contains("ORDER 1") && label.text.Contains("SHIFT " + manager.ShiftClock) &&
+                label.text.Contains("CASH"), "Plate shows the active order, shift timer, and cash total");
+            Check(manager.CurrentOrder.items.Count >= 1 && manager.CurrentOrder.items.Count <= 3 &&
+                manager.CurrentOrder.items.All(item => label.text.Contains(GameManager.ItemName(item))),
+                "Plate lists the randomized order task");
+
+            var generateOrder = typeof(GameManager).GetMethod("GenerateNextOrder", BindingFlags.Instance | BindingFlags.NonPublic);
+            var savedRandomState = UnityEngine.Random.state;
+            var generatedTasks = new HashSet<string>();
+            try
+            {
+                UnityEngine.Random.InitState(417);
+                for (int index = 0; index < 16; index++)
+                {
+                    var generated = (Order)generateOrder.Invoke(manager, null);
+                    generatedTasks.Add(string.Join("+", generated.items.OrderBy(item => item)));
+                }
+            }
+            finally
+            {
+                UnityEngine.Random.state = savedRandomState;
+            }
+            Check(generatedTasks.Count > 1, "New tasks vary across randomized menu combinations");
 
             itemObject = new GameObject("Order Scoring Test Fries");
             var serving = itemObject.AddComponent<ServingItem>();

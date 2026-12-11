@@ -13,6 +13,8 @@ public sealed class OrderHandoffController : MonoBehaviour
     public Transform trayParent;
     public Vector3 handoffOffset = new Vector3(0f, .32f, .48f);
     [Min(.1f)] public float handoffDuration = 1.1f;
+    public AudioClip perfectOrderClip;
+    [Range(0f, 1f)] public float perfectOrderVolume = .8f;
 
     private Vector3 spawnLocalPosition;
     private Quaternion spawnLocalRotation;
@@ -30,6 +32,7 @@ public sealed class OrderHandoffController : MonoBehaviour
             enabled = false;
             return;
         }
+        if (!perfectOrderClip) perfectOrderClip = Resources.Load<AudioClip>("PerfectOrder");
 
         if (!trayParent) trayParent = activeTray.transform.parent;
         spawnLocalPosition = activeTray.transform.localPosition;
@@ -59,6 +62,8 @@ public sealed class OrderHandoffController : MonoBehaviour
     {
         if (delivering || !activeTray) return;
         if (!manager.EvaluateDelivery(activeTray.Items, out var receipt)) return;
+        if (receipt.QualityFaults == 0 && perfectOrderClip)
+            AudioSource.PlayClipAtPoint(perfectOrderClip, transform.position, perfectOrderVolume);
         StartCoroutine(Handoff(receipt));
     }
 
@@ -84,7 +89,7 @@ public sealed class OrderHandoffController : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < handoffDuration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += manager.IsShiftOver ? Time.unscaledDeltaTime : Time.deltaTime;
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / handoffDuration));
             oldTray.transform.SetPositionAndRotation(
                 Vector3.Lerp(startPosition, startPosition + handoffOffset, t),
@@ -97,7 +102,13 @@ public sealed class OrderHandoffController : MonoBehaviour
         manager.SetActiveTray(null);
         Destroy(oldTray.gameObject);
         manager.CompleteDelivery(receipt);
-        yield return new WaitForSeconds(.12f);
+        yield return new WaitForSecondsRealtime(.12f);
+
+        if (manager.IsShiftOver)
+        {
+            delivering = false;
+            yield break;
+        }
 
         var nextTray = Instantiate(trayPrefab, trayParent, false);
         nextTray.name = "Serving Tray";
