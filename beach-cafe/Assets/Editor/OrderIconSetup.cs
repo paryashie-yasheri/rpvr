@@ -20,7 +20,7 @@ public static class OrderIconSetup
         order.friesIcon = AssetDatabase.LoadAssetAtPath<Sprite>(folder + "Fries.png");
         order.sodaIcon = AssetDatabase.LoadAssetAtPath<Sprite>(folder + "Cup.png");
         var pos = order.transform.position;
-        order.transform.position = new Vector3(pos.x, 1.77f, pos.z);
+        order.transform.position = new Vector3(pos.x, 1.84f, pos.z);
         EditorUtility.SetDirty(order);
         EditorSceneManager.MarkSceneDirty(order.gameObject.scene);
         EditorSceneManager.SaveOpenScenes();

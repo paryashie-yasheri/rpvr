@@ -11,6 +11,11 @@ public static class PlaytestApkBuilder
     public static void Build()
     {
         string outputPath = GetArgument("-buildOutput");
+        BuildAtPath(outputPath);
+    }
+
+    public static void BuildAtPath(string outputPath)
+    {
         if (string.IsNullOrWhiteSpace(outputPath))
             throw new InvalidOperationException("Unity build CLI did not provide -buildOutput.");
         if (!outputPath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))

@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Text;
 using UnityEngine;
 
 [RequireComponent(typeof(TextMesh))]
@@ -24,7 +23,7 @@ public sealed class OrderLabel : MonoBehaviour
             Debug.LogError("OrderLabel requires a GameManager in the scene.", this);
             return;
         }
-        moneyLabel = CreateText("Order Money", new Vector3(-.48f, 1.94f, .245f), .008f);
+        moneyLabel = CreateText("Order Money", new Vector3(-.48f, 1.78f, .245f), .008f);
         manager.OrdersChanged += Refresh;
         manager.StateChanged += Refresh;
         manager.ActiveTrayChanged += SetTray;
@@ -79,29 +78,40 @@ public sealed class OrderLabel : MonoBehaviour
         }
 
         label.text = $"ORDER {manager.OrdersServed + 1}";
-        var groups = order.items.GroupBy(item => item).ToArray();
-        for (int i = 0; i < groups.Length; i++)
+        var items = order.items.ToList();
+        if (manager.DeliveryMismatch && tray)
+            foreach (OrderItem type in System.Enum.GetValues(typeof(OrderItem)))
+            {
+                int extra = tray.Items.Count(item => item && item.itemType == type) - order.items.Count(item => item == type);
+                for (int i = 0; i < extra; i++) items.Add(type);
+            }
+        items.Sort();
+        for (int i = 0; i < items.Count; i++)
         {
-            var group = groups[i];
-            int required = group.Count();
-            int present = tray ? tray.Count(group.Key) : 0;
-            int faults = tray ? tray.Items.Count(item => item && item.itemType == group.Key && !item.IsCookQualityCorrect) : 0;
-            var sprite = group.Key == OrderItem.Burger ? burgerIcon : group.Key == OrderItem.Fries ? friesIcon : sodaIcon;
-            float x = (i - (groups.Length - 1) * .5f) * .20f;
-            var root = new GameObject("Order " + group.Key);
+            var type = items[i];
+            int occurrence = items.Take(i).Count(item => item == type);
+            bool extra = occurrence >= order.items.Count(item => item == type);
+            var served = tray ? tray.Items.Where(item => item && item.itemType == type).ToArray() : System.Array.Empty<ServingItem>();
+            var sprite = type == OrderItem.Burger ? burgerIcon : type == OrderItem.Fries ? friesIcon : sodaIcon;
+            float x = (i - (items.Count - 1) * .5f) * .20f;
+            var root = new GameObject("Order " + type);
             root.transform.SetParent(transform.parent, true);
-            root.transform.position = new Vector3(x, 1.57f, .245f);
+            root.transform.position = new Vector3(x, 1.69f, .245f);
             root.transform.rotation = Quaternion.identity;
             var icon = root.AddComponent<SpriteRenderer>();
             icon.sprite = sprite;
-            icon.color = present >= required ? new Color(.3f, .65f, .38f) : new Color(.16f, .34f, .38f);
+            icon.color = occurrence >= served.Length ? new Color(.38f, .45f, .43f) : served[occurrence].IsCookQualityCorrect ? Color.white : new Color(.85f, .16f, .12f);
             if (sprite) root.transform.localScale = Vector3.one * (.14f / sprite.bounds.size.x);
             itemIcons.Add(root);
-            var status = CreateText("Order Item Status", new Vector3(x, 1.45f, .245f), .006f);
-            status.text = $"{present}/{required}" + (faults > 0 ? " !" : "") + (present > required ? " REMOVE" : "");
-            itemIcons.Add(status.gameObject);
+            if (manager.DeliveryMismatch && (extra || occurrence >= served.Length))
+            {
+                var cross = CreateText("Missing Item Cross", new Vector3(x, 1.59f, .245f), .008f);
+                cross.text = "×";
+                cross.color = new Color(.85f, .16f, .12f);
+                itemIcons.Add(cross.gameObject);
+            }
         }
-        if (!string.IsNullOrEmpty(manager.LastDeliveryMessage)) label.text += "\n" + manager.LastDeliveryMessage;
+        if (!manager.DeliveryMismatch && !string.IsNullOrEmpty(manager.LastDeliveryMessage)) label.text += "\n" + manager.LastDeliveryMessage;
     }
 
     private TextMesh CreateText(string objectName, Vector3 position, float characterSize)
@@ -121,17 +131,4 @@ public sealed class OrderLabel : MonoBehaviour
         return text;
     }
 
-    private static string OrderName(OrderItem item, int count) =>
-        count == 1 ? GameManager.ItemName(item) : $"{GameManager.ItemName(item)} x{count}";
-
-    private static string CrossOut(string value)
-    {
-        var crossed = new StringBuilder(value.Length * 2);
-        foreach (char character in value)
-        {
-            crossed.Append(character);
-            if (!char.IsWhiteSpace(character)) crossed.Append('\u0336');
-        }
-        return crossed.ToString();
-    }
 }

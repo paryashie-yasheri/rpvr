@@ -53,6 +53,7 @@ public class GameManager : MonoBehaviour
     private bool shiftEnded;
     private TrayContents activeTray;
     private string lastDeliveryMessage = "";
+    public bool DeliveryMismatch { get; private set; }
     private int money;
     private int ordersServed;
 
@@ -127,6 +128,7 @@ public class GameManager : MonoBehaviour
         money = 0;
         ordersServed = 0;
         lastDeliveryMessage = "";
+        DeliveryMismatch = false;
         StateChanged?.Invoke();
     }
 
@@ -175,12 +177,14 @@ public class GameManager : MonoBehaviour
     {
         if (string.IsNullOrEmpty(lastDeliveryMessage)) return;
         lastDeliveryMessage = "";
+        DeliveryMismatch = false;
         StateChanged?.Invoke();
     }
 
     public bool EvaluateDelivery(IReadOnlyList<ServingItem> items, out OrderDeliveryReceipt receipt)
     {
         receipt = null;
+        DeliveryMismatch = false;
         if (shiftEnded)
         {
             SetDeliveryMessage("Shift over. Final cash: $" + money);
@@ -201,6 +205,7 @@ public class GameManager : MonoBehaviour
         }
         if (!MatchesOrder(order, served))
         {
+            DeliveryMismatch = true;
             SetDeliveryMessage(DescribeOrderMismatch(order, served));
             return false;
         }
@@ -223,6 +228,7 @@ public class GameManager : MonoBehaviour
         }
         currentOrderStartedAt = Time.time;
         lastDeliveryMessage = $"+${receipt.NetPoints}  (tip ${receipt.Tip}, fine ${receipt.Fine})";
+        DeliveryMismatch = false;
         OrdersChanged?.Invoke();
         StateChanged?.Invoke();
         return true;
