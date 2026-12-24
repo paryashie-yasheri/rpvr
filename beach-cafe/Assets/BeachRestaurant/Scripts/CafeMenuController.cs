@@ -66,6 +66,7 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         pauseAction.AddBinding("<Keyboard>/escape");
         pauseAction.AddBinding("<XRController>{LeftHand}/menuButton");
         pauseAction.AddBinding("<XRController>{RightHand}/menuButton");
+        pauseAction.AddBinding("<XRController>{RightHand}/secondaryButton");
         foreach (var hand in FindObjectsByType<NearFarInteractor>())
         {
             hands.Add(hand);
@@ -92,7 +93,7 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
             gameManager.ShiftEnded += OnShiftEnded;
             gameManager.StateChanged += OnGameStateChanged;
         }
-        if (showMainMenuOnStart || showMainMenuAfterReload)
+        if (showMainMenuOnStart || showMainMenuAfterReload || !Application.isEditor)
             OpenMainMenu();
         else
         {
@@ -238,7 +239,9 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 
     private void Show(Screen screen)
     {
+        bool wasOpen = IsOpen;
         CurrentScreen = screen;
+        if (IsOpen && !wasOpen) PlaceInFrontOfViewer();
         if (IsOpen) PauseWorld();
         else RestoreWorld();
         menuCanvas.gameObject.SetActive(IsOpen);

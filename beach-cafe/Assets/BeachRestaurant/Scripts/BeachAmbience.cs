@@ -15,6 +15,7 @@ public sealed class BeachAmbience : MonoBehaviour
         SetVolume(settings ? settings.MusicVolume : 1f);
         source.loop = true;
         source.spatialBlend = 0f;
+        source.ignoreListenerPause = true;
         if (source.clip) source.Play();
     }
 

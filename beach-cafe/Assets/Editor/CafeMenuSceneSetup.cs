@@ -40,6 +40,7 @@ public static class CafeMenuSceneSetup
         canvasRect.localScale = Vector3.one * .0008f;
         canvasRect.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
         menu.menuCanvas = canvas;
+        menu.showMainMenuOnStart = true;
         menu.menuVerticalOffset = 0f;
         Image("Backdrop", canvasRect, new Vector2(800, 920), Vector2.zero, Background);
         Image("Accent", canvasRect, new Vector2(680, 5), new Vector2(0, 395), Accent);
