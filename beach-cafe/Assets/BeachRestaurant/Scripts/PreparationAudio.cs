@@ -7,6 +7,8 @@ public sealed class PreparationAudio : MonoBehaviour
     [Range(0f, 1f)] public float volume = .55f;
     private AudioSource source;
     private IPreparationProgress preparation;
+    private bool wasPreparing;
+    private bool paused;
 
     private void Awake()
     {
@@ -23,7 +25,22 @@ public sealed class PreparationAudio : MonoBehaviour
     private void Update()
     {
         bool shouldPlay = preparation != null && preparation.IsPreparing && clip;
-        if (shouldPlay && !source.isPlaying) source.Play();
-        else if (!shouldPlay && source.isPlaying) source.Stop();
+        if (shouldPlay == wasPreparing) return;
+        wasPreparing = shouldPlay;
+        if (shouldPlay)
+        {
+            if (paused) source.UnPause();
+            else source.Play();
+            paused = false;
+        }
+        else if (preparation is SodaFillable)
+        {
+            source.Pause();
+            paused = true;
+        }
+        else
+        {
+            source.Stop();
+        }
     }
 }

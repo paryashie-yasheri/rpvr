@@ -103,9 +103,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bab95b597262464e3afd4131cd54d841, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FryerCookable
-  secondsToFry: 30
+  secondsToFry: 12.5
   readyStart: 0.8
-  readyEnd: 1.2
+  readyEnd: 1.6
   fryProgress: 0
 --- !u!114 &2827919438581661094
 MonoBehaviour:

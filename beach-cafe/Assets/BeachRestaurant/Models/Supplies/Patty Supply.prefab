@@ -294,9 +294,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   readyStart: 0.8
-  readyEnd: 1.2
-  smokeStartProgress: 1
-  secondsToCook: 30
+  readyEnd: 1.6
+  smokeStartProgress: 1.2
+  secondsToCook: 15
   cookProgress: 0
 --- !u!114 &8676890796878295933
 MonoBehaviour:

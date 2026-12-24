@@ -9,6 +9,7 @@ public sealed class SodaCupAssembly : MonoBehaviour
     public Transform fillAnchor;
     [Min(0.01f)] public float snapDistance = 0.12f;
     public bool IsClosed => attachedLid;
+    internal bool IsSealing => assembling;
     public SodaCupLid AttachedLid => attachedLid;
     public GameObject PreviewObject => preview;
     public bool CanAcceptLid
@@ -16,7 +17,7 @@ public sealed class SodaCupAssembly : MonoBehaviour
         get
         {
             var fillable = GetComponent<SodaFillable>();
-            return !IsClosed && (!fillable || fillable.IsReady);
+            return !IsClosed && !IsSealing && (!fillable || fillable.IsReady);
         }
     }
 

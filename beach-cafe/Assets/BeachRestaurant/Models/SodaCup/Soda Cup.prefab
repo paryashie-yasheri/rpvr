@@ -628,12 +628,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SodaFillable
   secondsToFill: 5
+  overflowGraceSeconds: 3
   fillProgress: 0
   liquidSurface: {fileID: 4592506645269421829}
   bottomHeight: 0.004
   fullHeight: 0.169
   bottomRadius: 0.041
   fullRadius: 0.056
+  rimHeight: 0.1825
+  rimRadius: 0.0585
 --- !u!114 &4166971264754554000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -646,7 +649,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d0119b6f99379ffbf85f9546697e0a0e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CookingProgressBar
-  worldOffset: {x: 0, y: 0.43, z: 0.08}
+  worldOffset: {x: 0, y: 0.26, z: 0.08}
   size: {x: 0.25, y: 0.055}
   viewingCamera: {fileID: 0}
 --- !u!82 &7461316715347194121

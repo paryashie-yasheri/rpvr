@@ -50,7 +50,7 @@ public static class SodaFillingSceneSetup
         if (assembly.fillAnchor) fillable.fullHeight = assembly.fillAnchor.localPosition.y;
         var progress = cup.GetComponent<CookingProgressBar>();
         if (!progress) progress = cup.AddComponent<CookingProgressBar>();
-        progress.worldOffset = new Vector3(0, .43f, .08f);
+        progress.worldOffset = new Vector3(0, .26f, .08f);
         EditorUtility.SetDirty(fillable);
         EditorUtility.SetDirty(progress);
     }
@@ -107,7 +107,7 @@ public static class SodaFillingSceneSetup
         main.startSpeed = .8f;
         main.gravityModifier = 1f;
         main.startSize = new ParticleSystem.MinMaxCurve(.003f, .005f);
-        main.startColor = new Color(.85f, .72f, .48f, .8f);
+        main.startColor = new Color(.10f, .045f, .022f, .95f);
         main.startLifetime = .2f;
         main.maxParticles = 128;
         var emission = particles.emission;
@@ -178,7 +178,7 @@ public static class SodaFillingSceneSetup
             material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             AssetDatabase.CreateAsset(material, MaterialPath);
         }
-        material.SetColor("_BaseColor", new Color(.12f, .032f, .006f));
+        material.SetColor("_BaseColor", new Color(.055f, .022f, .01f));
         material.SetFloat("_Smoothness", .8f);
         EditorUtility.SetDirty(material);
         return material;
