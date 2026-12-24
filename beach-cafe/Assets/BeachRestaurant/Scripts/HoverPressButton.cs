@@ -23,13 +23,15 @@ public sealed class HoverPressButton : MonoBehaviour, IXRSelectFilter
     public event Action Pressed;
 
     private InteractableOutline outline;
+    private CafeMenuController menu;
     private Vector3 visualRestPosition;
-    private float pressedAt;
-    private bool animating;
+    private float visualDepression;
+    private bool isHeld;
     private bool initialized;
 
     private void Awake()
     {
+        menu = FindAnyObjectByType<CafeMenuController>();
         Interaction = GetComponent<XRSimpleInteractable>();
         outline = GetComponent<InteractableOutline>();
         if (pressVisual) visualRestPosition = pressVisual.localPosition;
@@ -39,12 +41,13 @@ public sealed class HoverPressButton : MonoBehaviour, IXRSelectFilter
     private void OnEnable()
     {
         Interaction.selectEntered.AddListener(OnSelectEntered);
+        Interaction.selectExited.AddListener(OnSelectExited);
         Interaction.selectFilters.Add(this);
     }
 
     public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable interactable)
     {
-        if (!(interactor is XRBaseInputInteractor)) return false;
+        if (CafeMenuController.GameplayInputBlocked || !(interactor is XRBaseInputInteractor)) return false;
         foreach (var selected in interactor.interactablesSelected)
             if (!ReferenceEquals(selected, Interaction)) return false;
         return true;
@@ -56,32 +59,44 @@ public sealed class HoverPressButton : MonoBehaviour, IXRSelectFilter
         Press();
     }
 
+    private void OnSelectExited(SelectExitEventArgs args) => Release();
+
     public void Press()
     {
-        if (!isActiveAndEnabled) return;
-        Debug.Log($"Button '{name}' pressed.", this);
-        pressedAt = Time.time;
-        animating = true;
+        if (!isActiveAndEnabled || CafeMenuController.GameplayInputBlocked || isHeld) return;
+        isHeld = true;
+        menu?.PlayButtonSound(true);
         Pressed?.Invoke();
         foreach (var action in onPressed) action?.Invoke();
     }
 
+    public void Release()
+    {
+        if (!isHeld) return;
+        isHeld = false;
+        menu?.PlayButtonSound(false);
+    }
+
     private void Update()
     {
-        if (!animating || !pressVisual) return;
-        float t = Mathf.Clamp01((Time.time - pressedAt) / Mathf.Max(0.01f, pressDuration));
-        float depression = t < 0.2f ? t / 0.2f : 1f - Mathf.SmoothStep(0f, 1f, (t - 0.2f) / 0.8f);
-        Vector3 offset = pressVisual.parent.InverseTransformVector(-transform.up * pressDepth * depression);
-        pressVisual.localPosition = visualRestPosition + offset;
-        if (t >= 1f) animating = false;
+        float duration = Mathf.Max(0.01f, pressDuration);
+        float direction = isHeld ? 1f : 0f;
+        visualDepression = Mathf.MoveTowards(visualDepression, direction, Time.unscaledDeltaTime / duration);
+        if (pressVisual)
+        {
+            Vector3 offset = pressVisual.parent.InverseTransformVector(-transform.up * pressDepth * visualDepression);
+            pressVisual.localPosition = visualRestPosition + offset;
+        }
     }
 
     private void OnDisable()
     {
-        animating = false;
+        isHeld = false;
+        visualDepression = 0f;
         if (initialized && pressVisual) pressVisual.localPosition = visualRestPosition;
         if (!Interaction) return;
         Interaction.selectEntered.RemoveListener(OnSelectEntered);
+        Interaction.selectExited.RemoveListener(OnSelectExited);
         Interaction.selectFilters.Remove(this);
     }
 }

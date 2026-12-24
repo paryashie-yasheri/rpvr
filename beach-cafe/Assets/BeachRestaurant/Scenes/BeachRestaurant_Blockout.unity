@@ -20661,6 +20661,8 @@ MonoBehaviour:
   fxVolumeLabel: {fileID: 46887579}
   musicVolumeLabel: {fileID: 1245432457}
   viewer: {fileID: 2041780491}
+  pauseDimShader: {fileID: 4800000, guid: 54bce4ea01653f959bb5d0fb851c3b1e, type: 3}
+  buttonClick: {fileID: 8300000, guid: 16fba6d30ed741d4a9fdd6e79ee2f3ac, type: 3}
   boardMenuAnchor: {fileID: 1697404734}
   menuDistance: 0.95
   menuSideOffset: 0.32
@@ -20709,7 +20711,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::GrabAudioFeedback
   pickupClip: {fileID: 8300000, guid: 4d2bdc9116a0218e19ecd90b5ab4b72e, type: 3}
-  pickupVolume: 0.3
+  pickupVolume: 0.85
 --- !u!82 &1655693571
 AudioSource:
   m_ObjectHideFlags: 0

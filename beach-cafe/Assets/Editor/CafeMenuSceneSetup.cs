@@ -34,6 +34,9 @@ public static class CafeMenuSceneSetup
         menu.graphics = graphics;
         menu.audioSettings = root.AddComponent<CafeAudioSettings>();
         menu.viewer = Camera.main;
+        menu.pauseDimShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/BeachRestaurant/Shaders/PauseWorldDim.shader");
+        menu.buttonClick = AssetDatabase.LoadAssetAtPath<AudioClip>(
+            "Assets/Samples/XR Interaction Toolkit/3.4.1/Starter Assets/DemoAssets/Audio/Button Pop.wav");
         menu.boardMenuAnchor = boardMenuAnchor;
         var canvasRect = Rect("World Space Menu", root.transform, new Vector2(800, 920), Vector2.zero);
         var canvas = canvasRect.gameObject.AddComponent<Canvas>();
@@ -90,7 +93,6 @@ public static class CafeMenuSceneSetup
         menu.musicVolumeSlider = VolumeSlider("BG music volume", menu.settingsPanel.transform, -195, out menu.musicVolumeLabel);
         Label("Saved Hint", menu.settingsPanel.transform, "Graphics and volume preferences are saved.", new Vector2(680, 38), new Vector2(0, -269), 24, Ink);
         Button("Back", menu.settingsPanel.transform, -343, menu.Back, CafeMenuIconGraphic.IconKind.Back, true);
-        Label("Controls", canvasRect, "GRIP  GRAB     STOCK BUTTONS  RESTOCK     MENU  PAUSE", new Vector2(740, 38), new Vector2(0, -431), 22, Ink);
         EnsureResultsPanel(menu, canvasRect);
         menu.pausePanel.SetActive(false);
         menu.settingsPanel.SetActive(false);

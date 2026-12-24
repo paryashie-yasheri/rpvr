@@ -7,7 +7,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 public sealed class GrabAudioFeedback : MonoBehaviour
 {
     [SerializeField] private AudioClip pickupClip;
-    [SerializeField, Range(0f, 1f)] private float pickupVolume = .3f;
+    [SerializeField, Range(0f, 1f)] private float pickupVolume = .85f;
 
     private AudioSource source;
     private CafeAudioSettings settings;

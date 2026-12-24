@@ -4,9 +4,11 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement;
 using UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets;
@@ -31,6 +33,18 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     public Text fxVolumeLabel;
     public Text musicVolumeLabel;
     public Camera viewer;
+    public Shader pauseDimShader;
+    public AudioClip buttonClick;
+
+    public static bool GameplayInputBlocked { get; private set; }
+
+    private MeshRenderer pauseDim;
+    private Material pauseDimMaterial;
+    private AudioSource buttonDown;
+    private AudioSource buttonUp;
+    private readonly Dictionary<LineProperties, Gradient> gameplayRayGradients = new();
+    private readonly Dictionary<LineProperties, Gradient> normalRayGradients = new();
+    private static readonly Gradient BlockedRayGradient = CreateBlockedRayGradient();
     [FormerlySerializedAs("pauseMenuAnchor")]
     public Transform boardMenuAnchor;
     public float menuDistance = .95f;
@@ -70,11 +84,14 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         pauseAction.AddBinding("<XRController>{LeftHand}/menuButton");
         pauseAction.AddBinding("<XRController>{RightHand}/menuButton");
         pauseAction.AddBinding("<XRController>{RightHand}/secondaryButton");
-        foreach (var hand in FindObjectsByType<NearFarInteractor>())
+        foreach (var hand in FindObjectsByType<NearFarInteractor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             hands.Add(hand);
             hand.selectFilters.Add(this);
+            hand.hoverEntered.AddListener(OnHandHoverChanged);
+            hand.hoverExited.AddListener(OnHandHoverChanged);
         }
+        ConfigureButtonAudio();
         for (int index = 0; index < graphicsToggles.Length; index++)
         {
             var option = (CafeGraphicsSettings.Option)index;
@@ -82,6 +99,51 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         }
         fxVolumeSlider.onValueChanged.AddListener(value => { audioSettings.SetFXVolume(value); UpdateVolumeLabels(); });
         musicVolumeSlider.onValueChanged.AddListener(value => { audioSettings.SetMusicVolume(value); UpdateVolumeLabels(); });
+    }
+
+    private void ConfigureButtonAudio()
+    {
+        if (!buttonClick) return;
+        buttonDown = CreateButtonSource(1.05f);
+        buttonUp = CreateButtonSource(.78f);
+        foreach (var control in menuCanvas.GetComponentsInChildren<Selectable>(true))
+        {
+            if (!(control is Button || control is Toggle)) continue;
+            var trigger = control.GetComponent<EventTrigger>();
+            if (!trigger) trigger = control.gameObject.AddComponent<EventTrigger>();
+            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            down.callback.AddListener(data =>
+            {
+                if (control.IsInteractable() && data is PointerEventData pointer &&
+                    pointer.button == PointerEventData.InputButton.Left)
+                    PlayButtonSound(true);
+            });
+            trigger.triggers.Add(down);
+            var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            up.callback.AddListener(data =>
+            {
+                if (control.IsInteractable() && data is PointerEventData pointer &&
+                    pointer.button == PointerEventData.InputButton.Left)
+                    PlayButtonSound(false);
+            });
+            trigger.triggers.Add(up);
+        }
+    }
+
+    private AudioSource CreateButtonSource(float pitch)
+    {
+        var source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.ignoreListenerPause = true;
+        source.pitch = pitch;
+        return source;
+    }
+
+    public void PlayButtonSound(bool pressed)
+    {
+        var source = pressed ? buttonDown : buttonUp;
+        if (source && audioSettings.FXVolume > 0f)
+            source.PlayOneShot(buttonClick, audioSettings.FXVolume * (pressed ? .425f : .325f));
     }
 
     private void OnEnable() => pauseAction?.Enable();
@@ -244,6 +306,8 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     {
         bool wasOpen = IsOpen;
         CurrentScreen = screen;
+        SetGameplayInputBlocked(IsOpen);
+        SetPauseDim(screen == Screen.Pause || (screen == Screen.Settings && settingsOrigin == Screen.Pause));
         if (IsOpen && boardMenuAnchor)
         {
             menuCanvas.transform.SetPositionAndRotation(boardMenuAnchor.position, boardMenuAnchor.rotation);
@@ -259,6 +323,90 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
         settingsPanel.SetActive(screen == Screen.Settings);
         if (resultsPanel) resultsPanel.SetActive(screen == Screen.Results);
         if (screen != Screen.Hidden) ApplyScreenRuntimeState(screen);
+    }
+
+    private static Gradient CreateBlockedRayGradient()
+    {
+        var gradient = new Gradient();
+        var red = new Color(1f, .05f, .03f);
+        gradient.SetKeys(
+            new[] { new GradientColorKey(red, 0f), new GradientColorKey(red, 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(.85f, 1f) });
+        return gradient;
+    }
+
+    private void OnHandHoverChanged(HoverEnterEventArgs args) => UpdateBlockedRay(args.interactorObject as NearFarInteractor);
+    private void OnHandHoverChanged(HoverExitEventArgs args) => UpdateBlockedRay(args.interactorObject as NearFarInteractor);
+
+    private void UpdateBlockedRay(NearFarInteractor hand)
+    {
+        if (!IsOpen || !hand) return;
+        bool blockedTargetHovered = false;
+        foreach (var hovered in hand.interactablesHovered)
+        {
+            if (hovered is IXRSelectInteractable selectable && !Process(hand, selectable))
+            {
+                blockedTargetHovered = true;
+                break;
+            }
+        }
+
+        foreach (var curve in hand.GetComponentsInChildren<CurveVisualController>(true))
+        {
+            SetRayStateGradient(curve.hoverHitProperties, blockedTargetHovered);
+            SetRayStateGradient(curve.selectHitProperties, blockedTargetHovered);
+        }
+    }
+
+    private void SetRayStateGradient(LineProperties state, bool blocked)
+    {
+        if (state == null) return;
+        if (!normalRayGradients.ContainsKey(state))
+            normalRayGradients.Add(state, state.gradient);
+        var nextGradient = blocked ? BlockedRayGradient : normalRayGradients[state];
+        if (gameplayRayGradients.TryGetValue(state, out var current) && current == nextGradient) return;
+        gameplayRayGradients[state] = nextGradient;
+        state.gradient = nextGradient;
+    }
+
+    private void SetGameplayInputBlocked(bool blocked)
+    {
+        GameplayInputBlocked = blocked;
+        if (!blocked)
+        {
+            foreach (var pair in normalRayGradients)
+                if (pair.Key != null) pair.Key.gradient = pair.Value;
+            normalRayGradients.Clear();
+            gameplayRayGradients.Clear();
+            return;
+        }
+
+        foreach (var hand in hands)
+            UpdateBlockedRay(hand);
+    }
+
+    private void SetPauseDim(bool dim)
+    {
+        if (dim && !pauseDim && pauseDimShader)
+        {
+            if (!viewer) viewer = Camera.main;
+            if (!viewer) return;
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Pause World Dim";
+            quad.layer = viewer.gameObject.layer;
+            var collider = quad.GetComponent<Collider>();
+            collider.enabled = false;
+            Destroy(collider);
+            quad.transform.SetParent(viewer.transform, false);
+            float distance = viewer.nearClipPlane + .025f;
+            quad.transform.localPosition = Vector3.forward * distance;
+            quad.transform.localScale = Vector3.one * Mathf.Max(2f, distance * 10f);
+            pauseDim = quad.GetComponent<MeshRenderer>();
+            pauseDim.sortingOrder = 90;
+            pauseDimMaterial = new Material(pauseDimShader);
+            pauseDim.sharedMaterial = pauseDimMaterial;
+        }
+        if (pauseDim) pauseDim.gameObject.SetActive(dim);
     }
 
     private void OnShiftEnded() => ShowResults();
@@ -407,7 +555,10 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
 
     private void OnDisable()
     {
+        pauseAction?.Disable();
         RestoreWorld();
+        SetGameplayInputBlocked(false);
+        SetPauseDim(false);
         CurrentScreen = Screen.Hidden;
         if (menuCanvas) menuCanvas.gameObject.SetActive(false);
     }
@@ -415,12 +566,19 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     private void OnDestroy()
     {
         foreach (var hand in hands)
-            if (hand) hand.selectFilters.Remove(this);
+        {
+            if (!hand) continue;
+            hand.selectFilters.Remove(this);
+            hand.hoverEntered.RemoveListener(OnHandHoverChanged);
+            hand.hoverExited.RemoveListener(OnHandHoverChanged);
+        }
         if (gameManager)
         {
             gameManager.ShiftEnded -= OnShiftEnded;
             gameManager.StateChanged -= OnGameStateChanged;
         }
+        if (pauseDim) Destroy(pauseDim.gameObject);
+        if (pauseDimMaterial) Destroy(pauseDimMaterial);
         pauseAction?.Dispose();
     }
 }

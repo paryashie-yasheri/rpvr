@@ -38,7 +38,7 @@ public sealed class CafeGraphicsSettings : MonoBehaviour
         if (!visuals) visuals = FindAnyObjectByType<CafeVisualOptions>();
         if (!visuals) return;
         foreach (Option option in Enum.GetValues(typeof(Option)))
-            Assign(option, PlayerPrefs.GetInt(PreferencePrefix + option, Get(option) ? 1 : 0) != 0);
+            Assign(option, PlayerPrefs.GetInt(PreferencePrefix + option, 1) != 0);
         visuals.Apply();
     }
 
