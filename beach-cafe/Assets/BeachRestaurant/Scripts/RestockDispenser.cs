@@ -43,7 +43,6 @@ public sealed class RestockDispenser : MonoBehaviour
     {
         if (supply == null || !supply.ingredientPrefab) { Debug.LogWarning("Restock: missing supply or ingredient prefab.", this); return; }
         if (!outputPoint) { Debug.LogWarning($"Restock '{supply.label}': missing output point.", this); return; }
-        if (IsOutputOccupied()) { Debug.Log($"Restock '{supply.label}': pickup shelf is occupied.", this); return; }
 
         var item = Instantiate(supply.ingredientPrefab, outputPoint.position, outputPoint.rotation);
         PrepareSpawn(item, supply.ingredientPrefab.name);
@@ -69,22 +68,5 @@ public sealed class RestockDispenser : MonoBehaviour
         }
         foreach (var grab in item.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>())
             grab.enabled = true;
-    }
-
-    private bool IsOutputOccupied()
-    {
-        if (!outputArea) return false;
-        var bounds = outputArea.bounds;
-        var center = bounds.center + Vector3.up * 0.15f;
-        var extents = bounds.extents + Vector3.up * 0.15f;
-        var overlaps = Physics.OverlapBox(center, extents,
-            Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        foreach (var overlap in overlaps)
-        {
-            if (!overlap || overlap.transform.IsChildOf(transform)) continue;
-            if (overlap.GetComponentInParent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>())
-                return true;
-        }
-        return false;
     }
 }

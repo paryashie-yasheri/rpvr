@@ -46,7 +46,9 @@ public sealed class OrderLabel : MonoBehaviour
             manager.StateChanged -= Refresh;
             manager.ActiveTrayChanged -= SetTray;
         }
-        SetTray(null);
+        if (tray) tray.ContentsChanged -= Refresh;
+        if (moneyLabel) Destroy(moneyLabel.gameObject);
+        ClearItemIcons();
     }
 
     private void SetTray(TrayContents next)
@@ -59,11 +61,10 @@ public sealed class OrderLabel : MonoBehaviour
 
     private void Refresh()
     {
-        if (!label || !manager) return;
+        if (!isActiveAndEnabled || !label || !manager) return;
         if (timerLabel) timerLabel.text = manager.ShiftClock;
         if (moneyLabel) moneyLabel.text = $"TIP ${manager.CurrentTip}\nCASH ${manager.Money}";
-        foreach (var icon in itemIcons) if (icon) Destroy(icon);
-        itemIcons.Clear();
+        ClearItemIcons();
         if (manager.IsShiftOver)
         {
             label.text = $"SHIFT COMPLETE\nFINAL CASH  ${manager.Money}\nORDERS SERVED  {manager.OrdersServed}";
@@ -112,6 +113,12 @@ public sealed class OrderLabel : MonoBehaviour
             }
         }
         if (!manager.DeliveryMismatch && !string.IsNullOrEmpty(manager.LastDeliveryMessage)) label.text += "\n" + manager.LastDeliveryMessage;
+    }
+
+    private void ClearItemIcons()
+    {
+        foreach (var icon in itemIcons) if (icon) Destroy(icon);
+        itemIcons.Clear();
     }
 
     private TextMesh CreateText(string objectName, Vector3 position, float characterSize)

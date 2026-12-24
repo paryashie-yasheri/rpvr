@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -30,6 +31,8 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     public Text fxVolumeLabel;
     public Text musicVolumeLabel;
     public Camera viewer;
+    [FormerlySerializedAs("pauseMenuAnchor")]
+    public Transform boardMenuAnchor;
     public float menuDistance = .95f;
     public float menuSideOffset = .32f;
     public float menuVerticalOffset = .1f;
@@ -241,7 +244,13 @@ public sealed class CafeMenuController : MonoBehaviour, IXRSelectFilter
     {
         bool wasOpen = IsOpen;
         CurrentScreen = screen;
-        if (IsOpen && !wasOpen) PlaceInFrontOfViewer();
+        if (IsOpen && boardMenuAnchor)
+        {
+            menuCanvas.transform.SetPositionAndRotation(boardMenuAnchor.position, boardMenuAnchor.rotation);
+            menuCanvas.transform.localScale = Vector3.one * .0005f;
+            menuCanvas.worldCamera = viewer ? viewer : Camera.main;
+        }
+        else if (IsOpen && !wasOpen) PlaceInFrontOfViewer();
         if (IsOpen) PauseWorld();
         else RestoreWorld();
         menuCanvas.gameObject.SetActive(IsOpen);

@@ -33,7 +33,6 @@ public static class RPVRRestockWorkflowSmokeTest
     private static List<GameObject> createdItems;
     private static NearFarInteractor activeHand;
     private static XRGrabInteractable heldItem;
-    private static XRGrabInteractable companionItem;
     private static string activeLabel;
     public static string Status { get; private set; } = "Not run";
 
@@ -77,7 +76,6 @@ public static class RPVRRestockWorkflowSmokeTest
         createdItems = new List<GameObject>();
         activeHand = null;
         heldItem = null;
-        companionItem = null;
         var dispenser = UnityEngine.Object.FindAnyObjectByType<RestockDispenser>();
         if (!dispenser || !dispenser.outputPoint || !dispenser.outputArea)
             throw new InvalidOperationException("The Ingredient Restock Station needs a dispenser, output point, and pickup shelf collider.");
@@ -101,19 +99,12 @@ public static class RPVRRestockWorkflowSmokeTest
         if (Vector3.Distance(first.transform.position, dispenser.outputPoint.position) > 0.001f)
             throw new InvalidOperationException($"{expected.Label} did not appear at the pickup point.");
 
-        // Give the spawned collider time to settle into the pickup shelf's physics query.
-        yield return new WaitForSecondsRealtime(0.25f);
-        Physics.SyncTransforms();
-        var beforeBlockedPress = SnapshotGrabObjects();
-        slot.button.Press();
+        // Press again before the first ingredient can move out of the spawn point.
+        var second = PressAndFindSpawn(slot, expected);
+        ValidateSpawnedItem(second, expected);
+        if (Vector3.Distance(second.transform.position, first.transform.position) > 0.001f)
+            throw new InvalidOperationException($"{expected.Label} did not spawn at the occupied pickup point.");
         yield return new WaitForFixedUpdate();
-        Physics.SyncTransforms();
-        var blockedPressSpawns = FindNewSlotSpawns(beforeBlockedPress, expected);
-        if (blockedPressSpawns.Length != 0)
-        {
-            createdItems.AddRange(blockedPressSpawns.Select(item => item.gameObject));
-            throw new InvalidOperationException($"{expected.Label} dispensed a second item while the pickup shelf was occupied.");
-        }
 
         var body = first.GetComponent<Rigidbody>();
         heldItem = first.GetComponent<XRGrabInteractable>();
@@ -125,24 +116,6 @@ public static class RPVRRestockWorkflowSmokeTest
         heldItem = null;
         if (activeHand.interactablesSelected.Contains(first.GetComponent<XRGrabInteractable>()) || body.isKinematic || !body.useGravity)
             throw new InvalidOperationException($"{expected.Label} did not release back to gravity.");
-
-        // Simulate clearing the pickup shelf, then confirm the same button can dispense another portion.
-        first.transform.position = dispenser.outputPoint.position + dispenser.transform.right * 0.8f + Vector3.up * 0.5f;
-        body.position = first.transform.position;
-        body.linearVelocity = Vector3.zero;
-        body.angularVelocity = Vector3.zero;
-        MoveCompanionOffTray(dispenser);
-        Physics.SyncTransforms();
-        yield return new WaitForFixedUpdate();
-        var second = PressAndFindSpawn(slot, expected);
-        ValidateSpawnedItem(second, expected);
-        second.transform.position = dispenser.outputPoint.position + dispenser.transform.right * 0.9f + Vector3.up * 0.5f;
-        var secondBody = second.GetComponent<Rigidbody>();
-        secondBody.position = second.transform.position;
-        secondBody.linearVelocity = Vector3.zero;
-        secondBody.angularVelocity = Vector3.zero;
-        MoveCompanionOffTray(dispenser);
-        Physics.SyncTransforms();
     }
 
     private static IEnumerator CatchFailures(IEnumerator steps)
@@ -231,7 +204,7 @@ public static class RPVRRestockWorkflowSmokeTest
             throw new InvalidOperationException($"Pressing {expected.Label} created {primary.Length} main items and {companions.Length} companion items.");
         }
         createdItems.AddRange(created.Select(item => item.gameObject));
-        companionItem = companions.Length > 0 ? companions[0] : null;
+        var companionItem = companions.Length > 0 ? companions[0] : null;
         if (companionItem)
         {
             var companionBody = companionItem.GetComponent<Rigidbody>();
@@ -249,20 +222,6 @@ public static class RPVRRestockWorkflowSmokeTest
             .Where(interactable => !existingObjects.Contains(interactable) &&
                 (interactable.name == expected.PrefabName || interactable.name == expected.CompanionPrefabName))
             .ToArray();
-
-    private static void MoveCompanionOffTray(RestockDispenser dispenser)
-    {
-        if (!companionItem) return;
-        companionItem.transform.position = dispenser.outputPoint.position + dispenser.transform.right * 0.95f + Vector3.up * 0.5f;
-        var body = companionItem.GetComponent<Rigidbody>();
-        if (body)
-        {
-            body.position = companionItem.transform.position;
-            body.linearVelocity = Vector3.zero;
-            body.angularVelocity = Vector3.zero;
-        }
-        companionItem = null;
-    }
 
     private static void ValidateSpawnedItem(XRGrabInteractable item, ExpectedSupply expected)
     {

@@ -23,6 +23,8 @@ public static class CafeMenuSceneSetup
     {
         if (Application.isPlaying) throw new System.InvalidOperationException("Stop Play Mode first.");
         var existing = GameObject.Find("Cafe Menus");
+        var existingMenu = existing ? existing.GetComponent<CafeMenuController>() : null;
+        var boardMenuAnchor = existingMenu ? existingMenu.boardMenuAnchor : null;
         if (existing) Object.DestroyImmediate(existing);
         var root = new GameObject("Cafe Menus");
         var graphics = root.AddComponent<CafeGraphicsSettings>();
@@ -32,6 +34,7 @@ public static class CafeMenuSceneSetup
         menu.graphics = graphics;
         menu.audioSettings = root.AddComponent<CafeAudioSettings>();
         menu.viewer = Camera.main;
+        menu.boardMenuAnchor = boardMenuAnchor;
         var canvasRect = Rect("World Space Menu", root.transform, new Vector2(800, 920), Vector2.zero);
         var canvas = canvasRect.gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
