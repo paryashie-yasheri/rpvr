@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 public static class RPVROrderSmokeTest
 {
@@ -32,13 +34,14 @@ public sealed class RPVROrderSmokeTestRunner : MonoBehaviour
         try
         {
             var manager = GameManager.Instance;
-            var label = FindAnyObjectByType<OrderLabel>().GetComponent<TextMesh>();
+            var orderLabel = FindAnyObjectByType<OrderLabel>();
+            var label = orderLabel.GetComponent<TextMesh>();
             Check(manager && manager.CurrentOrder != null, "A current order is available");
-            Check(label.text.Contains("ORDER 1") && label.text.Contains("SHIFT " + manager.ShiftClock) &&
-                label.text.Contains("CASH"), "Plate shows the active order, shift timer, and cash total");
+            Check(label.text.Contains("ORDER 1") && orderLabel.timerLabel.text == manager.ShiftClock &&
+                label.transform.parent.Find("Order Money"), "Board shows the active order, shift timer, and cash total");
             Check(manager.CurrentOrder.items.Count >= 1 && manager.CurrentOrder.items.Count <= 3 &&
-                manager.CurrentOrder.items.All(item => label.text.Contains(GameManager.ItemName(item))),
-                "Plate lists the randomized order task");
+                manager.CurrentOrder.items.All(item => label.transform.parent.Find("Order " + item)),
+                "Board shows icons for the randomized order");
 
             var generateOrder = typeof(GameManager).GetMethod("GenerateNextOrder", BindingFlags.Instance | BindingFlags.NonPublic);
             var savedRandomState = UnityEngine.Random.state;
@@ -89,30 +92,64 @@ public sealed class RPVROrderSmokeTestRunner : MonoBehaviour
             Check(!manager.EvaluateDelivery(Array.Empty<ServingItem>(), out _) && manager.OrdersServed == startingOrdersServed,
                 "Missing tray items block delivery without awarding money");
 
-            var trayItemsField = typeof(TrayContents).GetField("items", BindingFlags.Instance | BindingFlags.NonPublic);
-            var trayItems = (List<ServingItem>)trayItemsField.GetValue(tray);
-            placedItemObject = new GameObject("Delivery Smoke Test Fries");
-            placedItemObject.transform.SetParent(tray.transform, false);
-            var placedServing = placedItemObject.AddComponent<ServingItem>();
-            placedServing.itemType = OrderItem.Fries;
-            var placedCookable = placedItemObject.AddComponent<FryerCookable>();
-            placedCookable.fryProgress = 1f;
-            trayItems.Add(placedServing);
-            manager.ClearDeliveryMessage();
-            manager.SetActiveTray(null);
-            manager.SetActiveTray(tray);
-            yield return null;
-            ScreenCapture.CaptureScreenshot("/tmp/rpvr-order-checklist.png");
-            yield return null;
             var bell = handoff.bell;
             bell.Press();
+            var feedback = handoff.GetComponents<AudioSource>().SingleOrDefault(source =>
+                source.clip == handoff.imperfectOrderClip && source.pitch > 1f);
+            Check(feedback && feedback.isPlaying && handoff.activeTray == tray,
+                "Rejected order plays feedback and keeps the tray");
+
+            placedItemObject = PlaceFries(tray, 1f);
+            var placedServing = placedItemObject.GetComponent<ServingItem>();
+            var body = placedItemObject.GetComponent<Rigidbody>();
+            yield return null;
+            Check(tray.Items.Contains(placedServing), "Fries are selected by the tray socket");
+            bell.Press();
+            Check(feedback.isPlaying && feedback.clip == handoff.perfectOrderClip && feedback.pitch == 1f,
+                "Perfect order plays the success chime");
+            Check(placedItemObject.transform.parent == tray.transform && body.isKinematic && !body.detectCollisions,
+                "Handoff releases the socket and attaches the fries to the tray");
+            var localPosition = placedItemObject.transform.localPosition;
+            var localRotation = placedItemObject.transform.localRotation;
+            var trayStart = tray.transform.position;
+            float initialScale = tray.transform.localScale.magnitude;
+            yield return new WaitForSeconds(handoff.handoffDuration * .5f);
+            Check(Vector3.Distance(tray.transform.position, trayStart) > .05f &&
+                placedItemObject.transform.parent == tray.transform &&
+                Vector3.Distance(placedItemObject.transform.localPosition, localPosition) < .001f &&
+                Quaternion.Angle(placedItemObject.transform.localRotation, localRotation) < .1f,
+                "Fries keep their position and rotation on the moving tray");
             float handoffDeadline = Time.realtimeSinceStartup + 3f;
+            bool shrankBeforeRemoval = false;
             while ((!handoff.activeTray || handoff.activeTray == tray) && Time.realtimeSinceStartup < handoffDeadline)
+            {
+                if (tray && tray.transform.localScale.magnitude < initialScale * .25f)
+                    shrankBeforeRemoval = true;
                 yield return null;
+            }
+            Check(shrankBeforeRemoval, "The outgoing tray shrinks before it is removed");
             Check(manager.OrdersServed == startingOrdersServed + 1 && manager.Money == startingMoney + 150,
                 "Bell delivery credits base points and the fast perfect tip");
             Check(handoff.activeTray && handoff.activeTray != tray && manager.CurrentOrder != null,
                 "Handoff removes the old tray and spawns a clean tray for the next order");
+
+            foreach (float fryProgress in new[] { .5f, 1.3f })
+            {
+                tray = handoff.activeTray;
+                queue.Clear();
+                manager.EnqueueOrder(friesOrder);
+                placedItemObject = PlaceFries(tray, fryProgress);
+                yield return null;
+                Check(manager.EvaluateDelivery(tray.Items, out var receipt) && receipt.QualityFaults == 1,
+                    $"Fries at progress {fryProgress} are accepted with a quality fault");
+                bell.Press();
+                Check(feedback.isPlaying && feedback.clip == handoff.imperfectOrderClip && feedback.pitch < 1f,
+                    $"Fries at progress {fryProgress} play the low quality signal");
+                handoffDeadline = Time.realtimeSinceStartup + 3f;
+                while ((!handoff.activeTray || handoff.activeTray == tray) && Time.realtimeSinceStartup < handoffDeadline)
+                    yield return null;
+                Check(handoff.activeTray && handoff.activeTray != tray, "A quality fault still completes the delivery");
+            }
 
             File.AppendAllText(RPVROrderSmokeTest.ResultPath, "PASS\n");
             Debug.Log("RPVR order and scoring smoke test passed.");
@@ -123,6 +160,21 @@ public sealed class RPVROrderSmokeTestRunner : MonoBehaviour
             if (placedItemObject) Destroy(placedItemObject);
             Destroy(gameObject);
         }
+    }
+
+    private GameObject PlaceFries(TrayContents tray, float progress)
+    {
+        var slot = tray.slots.Single(candidate => candidate.acceptedItem == OrderItem.Fries);
+        var item = new GameObject("Delivery Smoke Test Fries");
+        item.transform.SetParent(transform, false);
+        item.transform.position = slot.transform.position;
+        item.AddComponent<ServingItem>().itemType = OrderItem.Fries;
+        item.AddComponent<FryerCookable>().fryProgress = progress;
+        item.AddComponent<BoxCollider>().size = Vector3.one * .05f;
+        item.AddComponent<Rigidbody>().interpolation = RigidbodyInterpolation.Interpolate;
+        var grab = item.AddComponent<XRGrabInteractable>();
+        slot.interactionManager.SelectEnter((IXRSelectInteractor)slot, grab);
+        return item;
     }
 
     private static void Check(bool condition, string message)

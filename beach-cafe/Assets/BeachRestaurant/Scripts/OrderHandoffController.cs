@@ -15,11 +15,14 @@ public sealed class OrderHandoffController : MonoBehaviour
     [Min(.1f)] public float handoffDuration = 1.1f;
     public AudioClip perfectOrderClip;
     [Range(0f, 1f)] public float perfectOrderVolume = .8f;
+    public AudioClip imperfectOrderClip;
 
     private Vector3 spawnLocalPosition;
     private Quaternion spawnLocalRotation;
     private Vector3 spawnLocalScale;
     private bool delivering;
+    private AudioSource feedbackSource;
+    private CafeAudioSettings audioSettings;
 
     private void Start()
     {
@@ -32,7 +35,10 @@ public sealed class OrderHandoffController : MonoBehaviour
             enabled = false;
             return;
         }
-        if (!perfectOrderClip) perfectOrderClip = Resources.Load<AudioClip>("PerfectOrder");
+        audioSettings = FindAnyObjectByType<CafeAudioSettings>();
+        feedbackSource = gameObject.AddComponent<AudioSource>();
+        feedbackSource.playOnAwake = false;
+        feedbackSource.spatialBlend = 0f;
 
         if (!trayParent) trayParent = activeTray.transform.parent;
         spawnLocalPosition = activeTray.transform.localPosition;
@@ -61,10 +67,24 @@ public sealed class OrderHandoffController : MonoBehaviour
     private void OnBellPressed()
     {
         if (delivering || !activeTray) return;
-        if (!manager.EvaluateDelivery(activeTray.Items, out var receipt)) return;
-        if (receipt.QualityFaults == 0 && perfectOrderClip)
-            AudioSource.PlayClipAtPoint(perfectOrderClip, transform.position, perfectOrderVolume);
+        if (!manager.EvaluateDelivery(activeTray.Items, out var receipt))
+        {
+            PlayFeedback(imperfectOrderClip, 1.15f);
+            return;
+        }
+        bool perfect = receipt.QualityFaults == 0;
+        PlayFeedback(perfect ? perfectOrderClip : imperfectOrderClip, perfect ? 1f : .6f);
         StartCoroutine(Handoff(receipt));
+    }
+
+    private void PlayFeedback(AudioClip clip, float pitch)
+    {
+        if (!clip) return;
+        feedbackSource.Stop();
+        feedbackSource.clip = clip;
+        feedbackSource.pitch = pitch;
+        feedbackSource.volume = perfectOrderVolume * (audioSettings ? audioSettings.FXVolume : 1f);
+        feedbackSource.Play();
     }
 
     private IEnumerator Handoff(OrderDeliveryReceipt receipt)
@@ -77,9 +97,16 @@ public sealed class OrderHandoffController : MonoBehaviour
             if (slot) slot.enabled = false;
         foreach (var item in servedItems)
         {
+            // XRI can restore the item's previous parent when it releases a selection.
+            foreach (var interactable in item.GetComponentsInChildren<XRGrabInteractable>(true))
+                interactable.enabled = false;
             item.transform.SetParent(oldTray.transform, true);
-            foreach (var interactable in item.GetComponentsInChildren<XRGrabInteractable>()) interactable.enabled = false;
-            foreach (var body in item.GetComponentsInChildren<Rigidbody>()) body.isKinematic = true;
+        }
+        foreach (var body in oldTray.GetComponentsInChildren<Rigidbody>(true))
+        {
+            body.interpolation = RigidbodyInterpolation.None;
+            body.isKinematic = true;
+            body.detectCollisions = false;
         }
 
         Vector3 startPosition = oldTray.transform.position;
@@ -90,11 +117,13 @@ public sealed class OrderHandoffController : MonoBehaviour
         while (elapsed < handoffDuration)
         {
             elapsed += manager.IsShiftOver ? Time.unscaledDeltaTime : Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / handoffDuration));
+            float progress = Mathf.Clamp01(elapsed / handoffDuration);
+            float t = Mathf.SmoothStep(0f, 1f, progress);
             oldTray.transform.SetPositionAndRotation(
                 Vector3.Lerp(startPosition, startPosition + handoffOffset, t),
                 Quaternion.Slerp(startRotation, endRotation, t));
-            oldTray.transform.localScale = Vector3.Lerp(startScale, startScale * .82f, t);
+            float vanish = Mathf.SmoothStep(1f, .001f, Mathf.InverseLerp(.7f, 1f, progress));
+            oldTray.transform.localScale = startScale * (Mathf.Lerp(1f, .82f, t) * vanish);
             yield return null;
         }
 
